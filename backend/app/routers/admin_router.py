@@ -7,7 +7,7 @@ from app.database.models import (
     User, Subject, ClassSession, Building, Classroom, AuthorizedDomain, Attendance,
     StudentEnrollment, ApprovedRoster
 )
-from app.schemas.schemas import RosterCreate
+from app.schemas.schemas import RosterCreate, UserCreateAdmin
 from app.auth.security import require_role, get_password_hash
 
 router = APIRouter(prefix="/api/admin", tags=["Admin Control Panel"])
@@ -208,12 +208,12 @@ def get_all_users(
 
 @router.post("/users")
 def create_user_admin(
-    user_data: dict,
+    user_data: UserCreateAdmin,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(["admin"]))
 ):
-    email = user_data.get("email", "").lower().strip()
-    reg_no = user_data.get("reg_no", "").upper().strip()
+    email = user_data.email.lower().strip()
+    reg_no = user_data.reg_no.upper().strip()
 
     if db.query(User).filter(User.email == email).first():
         raise HTTPException(status_code=400, detail="Email already exists.")
@@ -224,23 +224,23 @@ def create_user_admin(
         roster_entry = ApprovedRoster(
             email=email,
             reg_no=reg_no,
-            full_name=user_data.get("full_name", "New User"),
-            role=user_data.get("role", "student"),
-            department=user_data.get("department", "CSE"),
+            full_name=user_data.full_name,
+            role=user_data.role,
+            department=user_data.department,
             is_registered=True
         )
         db.add(roster_entry)
 
     new_user = User(
         email=email,
-        password_hash=get_password_hash(user_data.get("password", "Klaso123")),
-        role=user_data.get("role", "student"),
-        full_name=user_data.get("full_name", "New User"),
+        password_hash=get_password_hash(user_data.password),
+        role=user_data.role,
+        full_name=user_data.full_name,
         reg_no=reg_no,
-        department=user_data.get("department", "CSE"),
-        year=user_data.get("year", "3rd Year"),
-        section=user_data.get("section", "Section A"),
-        designation=user_data.get("designation"),
+        department=user_data.department,
+        year=user_data.year,
+        section=user_data.section,
+        designation=user_data.designation,
         is_active=True
     )
     db.add(new_user)

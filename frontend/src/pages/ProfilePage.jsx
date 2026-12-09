@@ -59,9 +59,7 @@ export const ProfilePage = () => {
     const formData = new FormData();
     formData.append('file', selectedFile);
 
-    api.post('/auth/profile/upload-picture', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' }
-    })
+    api.post('/auth/profile/upload-picture', formData)
       .then((res) => {
         setUser(prev => ({ 
           ...prev, 
@@ -133,12 +131,13 @@ export const ProfilePage = () => {
           <img
             src={user?.profile_pic || DEFAULT_PROFILE_PIC}
             alt="Profile"
-            style={{ width: '90px', height: '90px', borderRadius: '50%', objectFit: 'cover', border: '4px solid var(--primary)' }}
+            style={{ width: '84px', height: '84px', borderRadius: '50%', objectFit: 'cover', border: '3px solid var(--primary-light)', boxShadow: '0 2px 10px rgba(99,102,241,0.15)' }}
           />
           <div style={{ flex: 1 }}>
             <span className="badge" style={{
-              background: user?.role === 'admin' ? '#fee2e2' : user?.role === 'faculty' ? '#fef3c7' : '#e0e7ff',
-              color: user?.role === 'admin' ? '#991b1b' : user?.role === 'faculty' ? '#92400e' : '#3730a3',
+              background: user?.role === 'admin' ? 'var(--pastel-rose-bg)' : user?.role === 'faculty' ? 'var(--pastel-peach-bg)' : 'var(--pastel-lavender-bg)',
+              color: user?.role === 'admin' ? 'var(--pastel-rose-text)' : user?.role === 'faculty' ? 'var(--pastel-peach-text)' : 'var(--pastel-lavender-text)',
+              border: `1px solid ${user?.role === 'admin' ? 'var(--pastel-rose-border)' : user?.role === 'faculty' ? 'var(--pastel-peach-border)' : 'var(--pastel-lavender-border)'}`,
               textTransform: 'uppercase',
               marginBottom: '6px'
             }}>
@@ -251,7 +250,7 @@ export const ProfilePage = () => {
           <input type="text" className="form-control" value={fullName} onChange={(e) => setFullName(e.target.value)} required />
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+        <div className="responsive-two-col">
           <div className="form-group">
             <label>College Email</label>
             <input type="email" className="form-control" value={user?.email || ''} disabled style={{ background: '#f1f5f9' }} />
@@ -262,7 +261,7 @@ export const ProfilePage = () => {
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+        <div className="responsive-two-col">
           <div className="form-group">
             <label>Department</label>
             <input type="text" className="form-control" value={user?.department || 'Computer Science'} disabled style={{ background: '#f1f5f9' }} />
@@ -301,7 +300,7 @@ export const ProfilePage = () => {
           <input type="password" className="form-control" value={oldPassword} onChange={(e) => setOldPassword(e.target.value)} required />
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+        <div className="responsive-two-col">
           <div className="form-group">
             <label>New Password</label>
             <input type="password" className="form-control" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required minLength={6} />

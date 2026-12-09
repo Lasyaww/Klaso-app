@@ -1,101 +1,280 @@
 import React, { useState, useEffect } from 'react';
-import { Clock, MapPin, Calendar, User } from 'lucide-react';
+import { Clock, MapPin, Calendar, User, Sparkles, BookOpen, Layers } from 'lucide-react';
 import api from '../services/api';
 
 export const TimetablePage = () => {
   const [timetable, setTimetable] = useState({});
-  const [activeDay, setActiveDay] = useState('Monday');
-  const [loading, setLoading] = useState(true);
-
   const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+  // Detect today's day of week
+  const todayDayName = new Date().toLocaleDateString('en-US', { weekday: 'long' });
+  const initialDay = days.includes(todayDayName) ? todayDayName : 'Monday';
+
+  const [activeDay, setActiveDay] = useState(initialDay);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     api.get('/students/timetable')
-      .then((res) => setTimetable(res))
+      .then((res) => setTimetable(res || {}))
       .catch((err) => console.error(err))
       .finally(() => setLoading(false));
   }, []);
 
-  if (loading) return <div style={{ padding: '40px', color: '#64748b' }}>Loading Timetable...</div>;
+  if (loading) {
+    return (
+      <div style={{ padding: '60px', textAlign: 'center', color: 'var(--text-muted)' }}>
+        Loading academic timetable...
+      </div>
+    );
+  }
 
   const activeClasses = timetable[activeDay] || [];
 
+  // Subject pastel palette mapping for visual differentiation
+  const getSubjectColorStyle = (index) => {
+    const palette = [
+      { bg: 'var(--pastel-blue-bg)', border: 'var(--pastel-blue-border)', text: 'var(--pastel-blue-text)', accent: '#38bdf8' },
+      { bg: 'var(--pastel-lavender-bg)', border: 'var(--pastel-lavender-border)', text: 'var(--pastel-lavender-text)', accent: '#a78bfa' },
+      { bg: 'var(--pastel-mint-bg)', border: 'var(--pastel-mint-border)', text: 'var(--pastel-mint-text)', accent: '#4ade80' },
+      { bg: 'var(--pastel-peach-bg)', border: 'var(--pastel-peach-border)', text: 'var(--pastel-peach-text)', accent: '#fb923c' },
+      { bg: 'var(--pastel-butter-bg)', border: 'var(--pastel-butter-border)', text: 'var(--pastel-butter-text)', accent: '#facc15' },
+    ];
+    return palette[index % palette.length];
+  };
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-      <div>
-        <h2 style={{ fontSize: '1.5rem', fontWeight: 800 }}>Class Timetable & Room Guide 📍</h2>
-        <p style={{ color: '#64748b', fontSize: '0.9rem' }}>
-          Weekly schedule showing lecture timings, faculty instructors, and classroom block locations.
-        </p>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
+      {/* Page Title & Context Header */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+            <span
+              style={{
+                width: '32px',
+                height: '32px',
+                borderRadius: '10px',
+                backgroundColor: 'var(--pastel-blue-bg)',
+                border: '1px solid var(--pastel-blue-border)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: 'var(--pastel-blue-text)'
+              }}
+            >
+              <Calendar size={18} />
+            </span>
+            <h2 style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--text-main)' }}>
+              Class Timetable & Room Guide
+            </h2>
+          </div>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem' }}>
+            Weekly course schedule with verified classroom blocks, lecture times, and faculty.
+          </p>
+        </div>
+
+        {/* Current Day Pill */}
+        <div
+          style={{
+            backgroundColor: 'var(--pastel-lavender-bg)',
+            border: '1px solid var(--pastel-lavender-border)',
+            padding: '6px 14px',
+            borderRadius: 'var(--radius-full)',
+            fontSize: '0.82rem',
+            fontWeight: 600,
+            color: 'var(--pastel-lavender-text)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '6px'
+          }}
+        >
+          <Sparkles size={14} /> Today is <strong>{todayDayName}</strong>
+        </div>
       </div>
 
-      {/* Day Selector Tabs */}
-      <div style={{ display: 'flex', gap: '8px', overflowX: 'auto', paddingBottom: '4px' }}>
-        {days.map(day => (
-          <button
-            key={day}
-            onClick={() => setActiveDay(day)}
-            className="btn"
+      {/* Weekday Selector Pill Bar */}
+      <div
+        className="card"
+        style={{
+          padding: '10px 14px',
+          display: 'flex',
+          gap: '8px',
+          overflowX: 'auto',
+          backgroundColor: '#ffffff',
+          borderRadius: 'var(--radius-xl)'
+        }}
+      >
+        {days.map((day) => {
+          const isSelected = activeDay === day;
+          const isToday = todayDayName === day;
+          const classCount = (timetable[day] || []).length;
+
+          return (
+            <button
+              key={day}
+              onClick={() => setActiveDay(day)}
+              style={{
+                flex: 1,
+                minWidth: '110px',
+                padding: '10px 14px',
+                borderRadius: 'var(--radius-md)',
+                border: isSelected
+                  ? '1px solid var(--primary)'
+                  : isToday
+                  ? '1px solid var(--pastel-mint-border)'
+                  : '1px solid transparent',
+                backgroundColor: isSelected
+                  ? 'var(--primary-light)'
+                  : isToday
+                  ? 'var(--pastel-mint-bg)'
+                  : 'transparent',
+                color: isSelected
+                  ? 'var(--primary-text)'
+                  : isToday
+                  ? 'var(--pastel-mint-text)'
+                  : 'var(--text-main)',
+                cursor: 'pointer',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: '4px',
+                transition: 'all 0.16s ease'
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <span style={{ fontSize: '0.88rem', fontWeight: isSelected || isToday ? 700 : 500 }}>
+                  {day}
+                </span>
+                {isToday && (
+                  <span
+                    style={{
+                      width: '6px',
+                      height: '6px',
+                      borderRadius: '50%',
+                      backgroundColor: 'var(--pastel-mint-accent)'
+                    }}
+                  />
+                )}
+              </div>
+              <span style={{ fontSize: '0.72rem', color: isSelected ? 'var(--primary-text)' : 'var(--text-light)', fontWeight: 500 }}>
+                {classCount} {classCount === 1 ? 'class' : 'classes'}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Day Schedule Timeline View */}
+      {activeClasses.length === 0 ? (
+        <div
+          className="card"
+          style={{
+            textAlign: 'center',
+            padding: '48px 24px',
+            backgroundColor: '#ffffff',
+            borderRadius: 'var(--radius-xl)'
+          }}
+        >
+          <div
             style={{
-              background: activeDay === day ? 'var(--primary)' : 'white',
-              color: activeDay === day ? 'white' : '#475569',
-              border: '1px solid var(--border-light)',
-              borderRadius: '20px',
-              padding: '8px 20px',
-              fontSize: '0.9rem'
+              width: '54px',
+              height: '54px',
+              borderRadius: '50%',
+              backgroundColor: 'var(--pastel-mint-bg)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              margin: '0 auto 12px',
+              color: 'var(--pastel-mint-text)'
             }}
           >
-            {day}
-          </button>
-        ))}
-      </div>
-
-      {/* Class Schedule Cards for Selected Day */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-        {activeClasses.length === 0 ? (
-          <div className="card" style={{ textAlign: 'center', color: '#94a3b8', padding: '40px' }}>
-            No scheduled lectures on {activeDay}. Enjoy your revision time! 📚
+            <BookOpen size={26} />
           </div>
-        ) : (
-          activeClasses.map(c => (
-            <div key={c.id} className="card" style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              borderLeft: '5px solid var(--primary)'
-            }}>
-              <div>
-                <span className="badge" style={{ background: 'var(--primary-light)', color: 'var(--primary)', marginBottom: '4px' }}>
-                  {c.subject_code}
-                </span>
-                <h3 style={{ fontSize: '1.15rem', fontWeight: 700, marginTop: '2px' }}>{c.subject_name}</h3>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '16px', fontSize: '0.88rem', color: '#64748b', marginTop: '6px' }}>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <User size={15} /> Prof. {c.faculty_name}
-                  </span>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <Clock size={15} /> {c.start_time} - {c.end_time}
+          <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-main)' }}>
+            No Scheduled Lectures on {activeDay}
+          </h3>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem', marginTop: '4px', maxWidth: '420px', margin: '4px auto 0' }}>
+            You have no classes today. A great opportunity to review notes, catch up on missed sessions, or complete practice quizzes!
+          </p>
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          {activeClasses.map((c, idx) => {
+            const colorTheme = getSubjectColorStyle(idx);
+            return (
+              <div
+                key={c.id || idx}
+                className="card card-hover responsive-timetable-row"
+                style={{
+                  backgroundColor: '#ffffff',
+                  border: '1px solid var(--border-light)',
+                  borderLeft: `4px solid ${colorTheme.accent}`,
+                  borderRadius: 'var(--radius-lg)',
+                  padding: '20px 24px'
+                }}
+              >
+                {/* Time Spine Column */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.92rem', fontWeight: 700, color: 'var(--text-main)' }}>
+                    <Clock size={16} color="var(--primary)" />
+                    <span>{c.start_time} — {c.end_time}</span>
+                  </div>
+                  <span style={{ fontSize: '0.74rem', color: 'var(--text-light)', paddingLeft: '22px' }}>
+                    Lecture Session
                   </span>
                 </div>
-              </div>
 
-              <div style={{
-                background: '#f8fafc',
-                padding: '12px 20px',
-                borderRadius: 'var(--radius-md)',
-                border: '1px solid var(--border-light)',
-                textAlign: 'right'
-              }}>
-                <div style={{ fontSize: '0.75rem', color: '#94a3b8', textTransform: 'uppercase', fontWeight: 700 }}>Classroom Location</div>
-                <div style={{ fontWeight: 800, fontSize: '1.1rem', color: '#ef4444', display: 'flex', alignItems: 'center', gap: '4px', justifyContent: 'flex-end', marginTop: '2px' }}>
-                  <MapPin size={16} /> {c.room}
+                {/* Subject & Instructor Details */}
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+                    <span
+                      className="badge"
+                      style={{
+                        backgroundColor: colorTheme.bg,
+                        color: colorTheme.text,
+                        border: `1px solid ${colorTheme.border}`,
+                        fontSize: '0.72rem',
+                        fontWeight: 700
+                      }}
+                    >
+                      {c.subject_code}
+                    </span>
+                    <span style={{ fontSize: '0.78rem', color: 'var(--text-light)' }}>
+                      Prof. {c.faculty_name}
+                    </span>
+                  </div>
+                  <h4 style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-main)' }}>
+                    {c.subject_name}
+                  </h4>
                 </div>
-                <div style={{ fontSize: '0.8rem', color: '#475569', fontWeight: 600 }}>{c.building}</div>
+
+                {/* Classroom Location Pill */}
+                <div
+                  style={{
+                    backgroundColor: 'var(--bg-subtle)',
+                    border: '1px solid var(--border-light)',
+                    borderRadius: 'var(--radius-md)',
+                    padding: '10px 16px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '10px',
+                    textAlign: 'right'
+                  }}
+                >
+                  <MapPin size={18} color="var(--pastel-rose-accent)" />
+                  <div>
+                    <div style={{ fontSize: '0.92rem', fontWeight: 800, color: 'var(--text-main)' }}>
+                      {c.room}
+                    </div>
+                    <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                      {c.building}
+                    </div>
+                  </div>
+                </div>
               </div>
-            </div>
-          ))
-        )}
-      </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };

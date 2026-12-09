@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Award, CheckCircle2, XCircle, HelpCircle, X, ArrowRight } from 'lucide-react';
 import api from '../services/api';
 
-export const QuizModal = ({ quiz, onClose, onCompleted }) => {
+export const QuizModal = ({ quiz, onClose, onCompleted, onSuccess }) => {
   const [currentStep, setCurrentStep] = useState(0);
   const [selectedAnswers, setSelectedAnswers] = useState({});
   const [result, setResult] = useState(null);
@@ -23,6 +23,7 @@ export const QuizModal = ({ quiz, onClose, onCompleted }) => {
         .then((res) => {
           setResult(res);
           if (onCompleted) onCompleted(res);
+          if (onSuccess) onSuccess(res);
         })
         .catch(() => {
           calculateLocalResult();
@@ -70,6 +71,7 @@ export const QuizModal = ({ quiz, onClose, onCompleted }) => {
     };
     setResult(resObj);
     if (onCompleted) onCompleted(resObj);
+    if (onSuccess) onSuccess(resObj);
     return resObj;
   };
 

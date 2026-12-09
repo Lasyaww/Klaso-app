@@ -25,6 +25,7 @@ export default function Login() {
         email,
         password,
         role,
+        reg_no: regNo,
         registration_number: regNo,
       });
       await loginUser(response);

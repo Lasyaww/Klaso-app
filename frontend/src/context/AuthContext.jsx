@@ -5,8 +5,13 @@ const AuthContext = createContext();
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(() => {
-    const saved = localStorage.getItem('klaso_user');
-    return saved ? JSON.parse(saved) : null;
+    try {
+      const saved = localStorage.getItem('klaso_user');
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      localStorage.removeItem('klaso_user');
+      return null;
+    }
   });
   const [token, setToken] = useState(() => localStorage.getItem('klaso_token') || null);
   const [loading, setLoading] = useState(true);

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Logo } from '../components/Logo';
-import { KeyRound, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { KeyRound, ArrowRight, CheckCircle2, ArrowLeft } from 'lucide-react';
 import api from '../services/api';
 
 export const ForgotPassword = () => {
@@ -34,40 +34,78 @@ export const ForgotPassword = () => {
   };
 
   return (
-    <div style={{
-      minHeight: '100vh',
-      background: 'linear-gradient(135deg, #0F172A 0%, #1E1B4B 50%, #0F172A 100%)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: '24px',
-      color: 'white'
-    }}>
-      <div className="card glass-dark" style={{ width: '100%', maxWidth: '440px', padding: '36px' }}>
-        <div style={{ textAlign: 'center', marginBottom: '24px' }}>
+    <div
+      style={{
+        minHeight: '100vh',
+        backgroundColor: 'var(--bg-canvas)',
+        background: 'radial-gradient(circle at 10% 20%, #f5f3ff 0%, #faf9f6 50%, #e0f2fe 100%)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '24px'
+      }}
+    >
+      <div
+        className="card"
+        style={{
+          width: '100%',
+          maxWidth: '440px',
+          padding: '36px 32px',
+          backgroundColor: '#ffffff',
+          borderRadius: 'var(--radius-xl)',
+          border: '1px solid var(--border-light)',
+          boxShadow: 'var(--shadow-card)'
+        }}
+      >
+        <div style={{ textAlign: 'center', marginBottom: '22px' }}>
           <Logo size="large" showTagline={true} />
         </div>
 
-        <h3 style={{ fontSize: '1.2rem', fontWeight: 700, marginBottom: '6px', textAlign: 'center' }}>Reset Password</h3>
-        <p style={{ fontSize: '0.88rem', color: '#cbd5e1', textAlign: 'center', marginBottom: '20px' }}>
-          Verify your registered email and registration number / faculty ID to set a new password.
+        <h3 style={{ fontSize: '1.25rem', fontWeight: 800, marginBottom: '6px', textAlign: 'center', color: 'var(--text-main)' }}>
+          Reset Password
+        </h3>
+        <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', textAlign: 'center', marginBottom: '22px' }}>
+          Verify your registered email and registration number to set a new password.
         </p>
 
         {error && (
-          <div style={{ background: 'rgba(239, 68, 68, 0.2)', border: '1px solid #ef4444', padding: '10px', borderRadius: '8px', color: '#fca5a5', fontSize: '0.88rem', marginBottom: '16px' }}>
+          <div
+            style={{
+              backgroundColor: 'var(--pastel-rose-bg)',
+              border: '1px solid var(--pastel-rose-border)',
+              borderRadius: 'var(--radius-md)',
+              padding: '12px',
+              color: 'var(--pastel-rose-text)',
+              fontSize: '0.85rem',
+              marginBottom: '18px'
+            }}
+          >
             {error}
           </div>
         )}
 
         {success && (
-          <div style={{ background: 'rgba(16, 185, 129, 0.2)', border: '1px solid #10b981', padding: '10px', borderRadius: '8px', color: '#a7f3d0', fontSize: '0.88rem', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <CheckCircle2 size={18} color="#10b981" /> {success}
+          <div
+            style={{
+              backgroundColor: 'var(--pastel-mint-bg)',
+              border: '1px solid var(--pastel-mint-border)',
+              borderRadius: 'var(--radius-md)',
+              padding: '12px',
+              color: 'var(--pastel-mint-text)',
+              fontSize: '0.85rem',
+              marginBottom: '18px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px'
+            }}
+          >
+            <CheckCircle2 size={18} color="var(--pastel-mint-accent)" /> {success}
           </div>
         )}
 
         <form onSubmit={handleResetPassword}>
           <div className="form-group">
-            <label style={{ color: '#cbd5e1' }}>College Email</label>
+            <label>College Email</label>
             <input
               type="email"
               className="form-control"
@@ -75,12 +113,11 @@ export const ForgotPassword = () => {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
-              style={{ background: 'rgba(15, 23, 42, 0.7)', color: 'white', borderColor: 'rgba(255, 255, 255, 0.2)' }}
             />
           </div>
 
           <div className="form-group">
-            <label style={{ color: '#cbd5e1' }}>Registration Number / Faculty ID</label>
+            <label>Registration Number / Faculty ID</label>
             <input
               type="text"
               className="form-control"
@@ -88,12 +125,11 @@ export const ForgotPassword = () => {
               value={regNo}
               onChange={(e) => setRegNo(e.target.value)}
               required
-              style={{ background: 'rgba(15, 23, 42, 0.7)', color: 'white', borderColor: 'rgba(255, 255, 255, 0.2)' }}
             />
           </div>
 
           <div className="form-group">
-            <label style={{ color: '#cbd5e1' }}>New Password</label>
+            <label>New Password</label>
             <input
               type="password"
               className="form-control"
@@ -101,7 +137,6 @@ export const ForgotPassword = () => {
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               required
-              style={{ background: 'rgba(15, 23, 42, 0.7)', color: 'white', borderColor: 'rgba(255, 255, 255, 0.2)' }}
             />
           </div>
 
@@ -109,16 +144,25 @@ export const ForgotPassword = () => {
             type="submit"
             className="btn btn-primary"
             disabled={loading}
-            style={{ width: '100%', marginTop: '12px', padding: '12px' }}
+            style={{ width: '100%', marginTop: '12px', padding: '12px', fontSize: '0.92rem' }}
           >
-            {loading ? 'Resetting Password...' : 'Reset Password'} <ArrowRight size={18} />
+            {loading ? 'Resetting Password...' : 'Reset Password'} <ArrowRight size={16} />
           </button>
         </form>
 
-        <div style={{ marginTop: '20px', textAlign: 'center', fontSize: '0.88rem', color: '#cbd5e1' }}>
-          Remembered your password?{' '}
-          <Link to="/login" style={{ color: '#38bdf8', fontWeight: 600, textDecoration: 'none' }}>
-            Back to Login
+        <div style={{ marginTop: '22px', textAlign: 'center', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+          <Link
+            to="/login"
+            style={{
+              color: 'var(--primary)',
+              fontWeight: 600,
+              textDecoration: 'none',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px'
+            }}
+          >
+            <ArrowLeft size={14} /> Back to Sign In
           </Link>
         </div>
       </div>

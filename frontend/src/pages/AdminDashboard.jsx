@@ -103,19 +103,25 @@ export const AdminDashboard = () => {
   if (loading) return <div style={{ padding: '40px', color: '#64748b' }}>Loading System Administrator Console...</div>;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
       {/* Header */}
-      <div className="card glass-panel" style={{
-        background: 'linear-gradient(135deg, #dc2626 0%, #991b1b 100%)',
-        color: 'white',
-        padding: '24px 32px'
+      <div className="card" style={{
+        background: 'linear-gradient(135deg, #fff1f2 0%, #ffe4e6 60%, #fecdd3 100%)',
+        border: '1px solid rgba(225, 29, 72, 0.2)',
+        borderRadius: 'var(--radius-xl)',
+        color: 'var(--text-main)',
+        padding: '26px 32px',
+        boxShadow: 'var(--shadow-card)'
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.85rem', color: '#fca5a5', textTransform: 'uppercase', fontWeight: 700 }}>
-          <ShieldCheck size={18} /> System Administrator Console
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.78rem', color: 'var(--pastel-rose-text)', textTransform: 'uppercase', fontWeight: 700 }}>
+          <ShieldCheck size={16} /> Campus Administrator Console
         </div>
-        <h2 style={{ fontSize: '1.6rem', fontWeight: 800, marginTop: '2px' }}>
+        <h2 style={{ fontSize: '1.65rem', fontWeight: 800, marginTop: '4px', color: 'var(--text-main)' }}>
           Klaso Campus Master Administration 🏛️
         </h2>
+        <p style={{ fontSize: '0.86rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+          Control pre-authorized rosters, campus domains, user privileges, and system registries.
+        </p>
       </div>
 
       {/* Metrics Row */}

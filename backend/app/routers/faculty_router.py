@@ -8,7 +8,8 @@ from datetime import datetime
 
 from app.database.connection import get_db
 from app.database.models import (
-    User, ClassSession, StudentEnrollment, Attendance, Note, LectureRecording, Subject
+    User, ClassSession, StudentEnrollment, Attendance, Note, LectureRecording, Subject,
+    MissedClassRecord, LectureAIContent
 )
 from app.schemas.schemas import MarkAttendanceRequest, NoteCreate, RecordingCreate
 from app.auth.security import require_role
@@ -61,6 +62,8 @@ def get_class_students(
     session = db.query(ClassSession).filter(ClassSession.id == class_id).first()
     if not session:
         raise HTTPException(status_code=404, detail="Class session not found.")
+    if session.faculty_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Not authorized to access another faculty's class.")
 
     enrollments = db.query(StudentEnrollment).filter(StudentEnrollment.class_session_id == class_id).all()
     student_ids = [e.student_id for e in enrollments]
@@ -93,13 +96,30 @@ def get_class_students(
             "profile_pic": st.profile_pic,
             "current_status": attendance_map.get(st.id, "present"),
             "attendance_percentage": pct,
-            "is_low_attendance": pct < 75.0
+            "total_classes": tot,
+            "attended_classes": att,
+            "is_low_attendance": (pct < 75.0 and tot > 0)
         })
+
+    classroom = session.classroom
+    building = classroom.building if classroom else None
+    faculty_user = session.faculty or current_user
 
     return {
         "class_id": class_id,
+        "subject_id": session.subject_id,
         "subject_name": session.subject.name,
+        "subject_code": session.subject.code,
+        "semester": session.semester,
+        "section": session.section,
+        "start_time": session.start_time,
+        "end_time": session.end_time,
+        "day_of_week": session.day_of_week,
+        "room_number": classroom.room_number if classroom else "204",
+        "building_name": building.name if building else "Block B",
+        "faculty_name": faculty_user.full_name if faculty_user else "Faculty",
         "date": date,
+        "total_enrolled": len(students),
         "students": result
     }
 
@@ -113,6 +133,18 @@ def mark_attendance(
     session = db.query(ClassSession).filter(ClassSession.id == req.class_session_id).first()
     if not session:
         raise HTTPException(status_code=404, detail="Class session not found.")
+    if session.faculty_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Not authorized to mark attendance for another faculty's class.")
+
+    subject = session.subject
+    faculty_user = session.faculty or current_user
+    time_str = f"{session.start_time} – {session.end_time}"
+
+    # Look for a lecture topic from note or default to subject
+    latest_note = db.query(Note).filter(
+        (Note.class_session_id == session.id) | (Note.subject_id == session.subject_id)
+    ).order_by(Note.created_at.desc()).first()
+    default_topic = latest_note.title if latest_note else f"Lecture on {subject.name if subject else 'Subject'}"
 
     for rec in req.records:
         st_id = rec.get("student_id")
@@ -127,18 +159,55 @@ def mark_attendance(
         if existing:
             existing.status = st_status
             existing.marked_by = current_user.id
+            att_record = existing
         else:
-            new_att = Attendance(
+            att_record = Attendance(
                 student_id=st_id,
                 class_session_id=req.class_session_id,
                 date=req.date,
                 status=st_status,
                 marked_by=current_user.id
             )
-            db.add(new_att)
+            db.add(att_record)
+            db.flush() # ensure att_record.id is populated
+
+        # Automatic Missed Class Detection & Record Creation
+        if st_status.lower() == "absent":
+            missed_rec = db.query(MissedClassRecord).filter(
+                MissedClassRecord.attendance_id == att_record.id
+            ).first()
+
+            if not missed_rec:
+                missed_rec = MissedClassRecord(
+                    student_id=st_id,
+                    attendance_id=att_record.id,
+                    class_session_id=session.id,
+                    subject_id=session.subject_id,
+                    faculty_id=session.faculty_id,
+                    subject_name=subject.name if subject else "Subject",
+                    subject_code=subject.code if subject else "SUBJ",
+                    faculty_name=faculty_user.full_name if faculty_user else "Faculty",
+                    lecture_topic=default_topic,
+                    lecture_date=req.date,
+                    lecture_time=time_str,
+                    attendance_status="Absent",
+                    completion_percentage=0
+                )
+                db.add(missed_rec)
+            else:
+                missed_rec.lecture_date = req.date
+                missed_rec.lecture_time = time_str
+                missed_rec.attendance_status = "Absent"
+        else:
+            # When marked present or late, remove any existing missed class record
+            existing_missed = db.query(MissedClassRecord).filter(
+                MissedClassRecord.attendance_id == att_record.id
+            ).first()
+            if existing_missed:
+                db.delete(existing_missed)
 
     db.commit()
-    return {"message": "Attendance successfully recorded!", "count": len(req.records)}
+    return {"message": "Attendance successfully recorded and missed class records updated!", "count": len(req.records)}
 
 
 @router.get("/low-attendance-alerts")
@@ -179,6 +248,95 @@ def get_low_attendance_alerts(
     return alerts
 
 
+@router.get("/materials")
+def get_faculty_materials(
+    class_id: int = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(["faculty"]))
+):
+    query = db.query(Note).filter(Note.faculty_id == current_user.id)
+    if class_id:
+        query = query.filter(Note.class_session_id == class_id)
+    notes = query.order_by(Note.created_at.desc()).all()
+    return [{
+        "id": n.id,
+        "title": n.title,
+        "description": n.description,
+        "file_url": n.file_url,
+        "subject_id": n.subject_id,
+        "subject_name": n.subject.name if n.subject else "Subject",
+        "subject_code": n.subject.code if n.subject else "SUBJ",
+        "class_session_id": n.class_session_id,
+        "created_at": n.created_at
+    } for n in notes]
+
+
+@router.delete("/materials/{note_id}")
+def delete_faculty_material(
+    note_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(["faculty"]))
+):
+    note = db.query(Note).filter(Note.id == note_id).first()
+    if not note:
+        raise HTTPException(status_code=404, detail="Material not found.")
+    if note.faculty_id != current_user.id and current_user.role != "admin":
+        raise HTTPException(status_code=403, detail="Not authorized to delete this material.")
+
+    # Invalidate AI content cache for this note
+    db.query(LectureAIContent).filter(
+        (LectureAIContent.note_id == note_id) | (LectureAIContent.class_session_id == note.class_session_id)
+    ).delete()
+
+    db.delete(note)
+    db.commit()
+    return {"message": "Lecture material deleted successfully and AI cache invalidated."}
+
+
+@router.put("/materials/{note_id}")
+def replace_faculty_material(
+    note_id: int,
+    title: str = Form(None),
+    description: str = Form(None),
+    file: UploadFile = File(None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(["faculty"]))
+):
+    note = db.query(Note).filter(Note.id == note_id).first()
+    if not note:
+        raise HTTPException(status_code=404, detail="Material not found.")
+    if note.faculty_id != current_user.id and current_user.role != "admin":
+        raise HTTPException(status_code=403, detail="Not authorized to edit this material.")
+
+    if title:
+        note.title = title
+    if description is not None:
+        note.description = description
+        note.content_text = description
+
+    if file and file.filename:
+        backend_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        uploads_dir = os.path.join(backend_dir, "uploads")
+        os.makedirs(uploads_dir, exist_ok=True)
+        ext = os.path.splitext(file.filename)[1]
+        unique_filename = f"{uuid.uuid4()}{ext}"
+        file_path = os.path.join(uploads_dir, unique_filename)
+
+        file_content = file.file.read()
+        with open(file_path, "wb") as buffer:
+            buffer.write(file_content)
+        note.file_url = f"/uploads/{unique_filename}"
+
+    # Invalidate previous AI cache for this note/session whenever note is updated or replaced
+    db.query(LectureAIContent).filter(
+        (LectureAIContent.note_id == note_id) | (LectureAIContent.class_session_id == note.class_session_id)
+    ).delete()
+
+    db.commit()
+    db.refresh(note)
+    return {"message": "Lecture material updated successfully and AI cache invalidated!", "note_id": note.id}
+
+
 @router.post("/notes")
 def upload_note(
     title: str = Form(...),
@@ -191,22 +349,20 @@ def upload_note(
     current_user: User = Depends(require_role(["faculty"]))
 ):
     file_url = "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf"
+    backend_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    uploads_dir = os.path.join(backend_dir, "uploads")
+    os.makedirs(uploads_dir, exist_ok=True)
     
     if file and file.filename:
-        # Create uploads dir if it doesn't exist (failsafe)
-        os.makedirs("uploads", exist_ok=True)
-        # Generate safe unique filename
         ext = os.path.splitext(file.filename)[1]
         unique_filename = f"{uuid.uuid4()}{ext}"
-        file_path = os.path.join("uploads", unique_filename)
+        file_path = os.path.join(uploads_dir, unique_filename)
         
-        # Read the file for both saving and parsing
         file_content = file.file.read()
-        
         with open(file_path, "wb") as buffer:
             buffer.write(file_content)
             
-        file_url = f"http://localhost:8000/uploads/{unique_filename}"
+        file_url = f"/uploads/{unique_filename}"
         
         # Extract text for RAG
         extracted_text = ""
@@ -223,7 +379,14 @@ def upload_note(
         if extracted_text:
             subject = db.query(Subject).filter(Subject.id == subject_id).first()
             subject_name = subject.name if subject else "General"
-            ingest_document(extracted_text, source=file.filename, subject=subject_name)
+            try:
+                ingest_document(extracted_text, source=file.filename, subject=subject_name)
+            except Exception as e:
+                print(f"RAG ingest warning: {e}")
+
+    # Invalidate any old AI cache for this class session if new material is uploaded
+    if class_session_id:
+        db.query(LectureAIContent).filter(LectureAIContent.class_session_id == class_session_id).delete()
 
     note = Note(
         title=title,

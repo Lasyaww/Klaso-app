@@ -88,7 +88,7 @@ export const SubjectDetailsPage = () => {
       </div>
 
       {/* Tabs */}
-      <div style={{ display: 'flex', gap: '8px', borderBottom: '1px solid var(--border-light)', paddingBottom: '1px' }}>
+      <div style={{ display: 'flex', gap: '8px', borderBottom: '1px solid var(--border-light)', paddingBottom: '1px', overflowX: 'auto' }}>
         {[
           { id: 'overview', label: 'Overview', icon: BookOpen },
           { id: 'attendance', label: 'Attendance', icon: CheckCircle2 },
@@ -126,7 +126,7 @@ export const SubjectDetailsPage = () => {
         
         {/* OVERVIEW TAB */}
         {activeTab === 'overview' && (
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 340px', gap: '24px' }}>
+          <div className="responsive-aside-grid">
             
             {/* Left Column */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
@@ -277,7 +277,17 @@ export const SubjectDetailsPage = () => {
                       <p style={{ fontSize: '0.8rem', color: '#64748b', marginBottom: '16px' }}>
                         {new Date(lec.created_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
                       </p>
-                      <button className="btn btn-outline" style={{ width: '100%' }}>
+                      <button
+                        className="btn btn-outline"
+                        style={{ width: '100%' }}
+                        onClick={() => {
+                          if (lec.recording_url && /^https?:\/\//i.test(lec.recording_url)) {
+                            window.open(lec.recording_url, '_blank', 'noopener,noreferrer');
+                          } else {
+                            alert('Recording link is not available for this lecture.');
+                          }
+                        }}
+                      >
                         ▶ Watch Lecture
                       </button>
                     </div>

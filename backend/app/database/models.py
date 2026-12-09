@@ -248,3 +248,61 @@ class TopicProgress(Base):
     last_studied = Column(DateTime, default=datetime.utcnow)
 
     student = relationship("User")
+
+class MissedClassRecord(Base):
+    __tablename__ = "missed_class_records"
+
+    id = Column(Integer, primary_key=True, index=True)
+    student_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    attendance_id = Column(Integer, ForeignKey("attendances.id"), unique=True, nullable=False, index=True)
+    class_session_id = Column(Integer, ForeignKey("class_sessions.id"), nullable=False)
+    subject_id = Column(Integer, ForeignKey("subjects.id"), nullable=False)
+    faculty_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    subject_name = Column(String, nullable=False)
+    subject_code = Column(String, nullable=False)
+    faculty_name = Column(String, nullable=False)
+    lecture_topic = Column(String, nullable=True)
+    lecture_date = Column(String, nullable=False)
+    lecture_time = Column(String, nullable=False)
+    attendance_status = Column(String, default="Absent")
+
+    # Catch-up Progress Tracking (4 tasks)
+    read_notes_completed = Column(Boolean, default=False)
+    review_summary_completed = Column(Boolean, default=False)
+    review_topics_completed = Column(Boolean, default=False)
+    practice_quiz_completed = Column(Boolean, default=False)
+    quiz_score = Column(Integer, nullable=True)
+    quiz_total = Column(Integer, default=5)
+    completion_percentage = Column(Integer, default=0)
+
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    # Relationships
+    student = relationship("User", foreign_keys="[MissedClassRecord.student_id]")
+    faculty = relationship("User", foreign_keys="[MissedClassRecord.faculty_id]")
+    attendance = relationship("Attendance")
+    class_session = relationship("ClassSession")
+    subject = relationship("Subject")
+
+class LectureAIContent(Base):
+    """Stores AI-generated lecture summaries, key topics and practice quizzes tied to specific notes or lecture sessions."""
+    __tablename__ = "lecture_ai_content"
+
+    id = Column(Integer, primary_key=True, index=True)
+    class_session_id = Column(Integer, ForeignKey("class_sessions.id"), nullable=True, index=True)
+    subject_id = Column(Integer, ForeignKey("subjects.id"), nullable=False, index=True)
+    note_id = Column(Integer, ForeignKey("notes.id"), nullable=True, index=True)
+    lecture_topic = Column(String, nullable=True)
+    source_filename = Column(String, nullable=True)
+    document_version = Column(String, nullable=True) # e.g. file hash or updated timestamp
+    lecture_summary = Column(Text, nullable=False)
+    key_topics_json = Column(Text, nullable=False) # JSON list of topics
+    quiz_json = Column(Text, nullable=False) # JSON 5 MCQs
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    note = relationship("Note")
+    subject = relationship("Subject")
+    class_session = relationship("ClassSession")
+

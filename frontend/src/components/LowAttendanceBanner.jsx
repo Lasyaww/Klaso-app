@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, AlertOctagon, CheckCircle, Bot, ArrowRight } from 'lucide-react';
+import { AlertTriangle, AlertOctagon, CheckCircle2, Bot, ArrowRight } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 export const LowAttendanceBanner = ({ overallPercentage, lowSubjects = [], status }) => {
@@ -7,19 +7,35 @@ export const LowAttendanceBanner = ({ overallPercentage, lowSubjects = [], statu
 
   if (status === 'No Data' || (overallPercentage === 0 && lowSubjects.length === 0)) {
     return (
-      <div className="card" style={{
-        background: 'linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%)',
-        borderColor: '#e2e8f0',
-        display: 'flex',
-        alignItems: 'center',
-        gap: '16px',
-        marginBottom: '24px'
-      }}>
-        <CheckCircle size={36} color="#64748b" />
+      <div
+        className="card"
+        style={{
+          backgroundColor: '#ffffff',
+          borderColor: 'var(--border-light)',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '16px'
+        }}
+      >
+        <div
+          style={{
+            width: '42px',
+            height: '42px',
+            borderRadius: '12px',
+            backgroundColor: 'var(--bg-subtle)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            color: 'var(--text-light)',
+            flexShrink: 0
+          }}
+        >
+          <CheckCircle2 size={24} />
+        </div>
         <div>
-          <h3 style={{ color: '#475569', fontSize: '1.1rem', fontWeight: 700 }}>No Attendance Records</h3>
-          <p style={{ color: '#64748b', fontSize: '0.9rem', marginTop: '2px' }}>
-            No attendance has been recorded for you yet.
+          <h4 style={{ color: 'var(--text-main)', fontSize: '0.95rem', fontWeight: 700 }}>No Attendance Records Yet</h4>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.82rem', marginTop: '2px' }}>
+            Classes haven't been recorded for your semester yet.
           </p>
         </div>
       </div>
@@ -28,19 +44,38 @@ export const LowAttendanceBanner = ({ overallPercentage, lowSubjects = [], statu
 
   if (overallPercentage >= 75 && lowSubjects.length === 0) {
     return (
-      <div className="card" style={{
-        background: 'linear-gradient(135deg, #d1fae5 0%, #ecfdf5 100%)',
-        borderColor: '#a7f3d0',
-        display: 'flex',
-        alignItems: 'center',
-        gap: '16px',
-        marginBottom: '24px'
-      }}>
-        <CheckCircle size={36} color="#10b981" />
+      <div
+        className="card"
+        style={{
+          backgroundColor: 'var(--pastel-mint-bg)',
+          borderColor: 'var(--pastel-mint-border)',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '16px'
+        }}
+      >
+        <div
+          style={{
+            width: '44px',
+            height: '44px',
+            borderRadius: '14px',
+            backgroundColor: '#ffffff',
+            border: '1px solid var(--pastel-mint-border)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            color: 'var(--pastel-mint-text)',
+            flexShrink: 0
+          }}
+        >
+          <CheckCircle2 size={24} />
+        </div>
         <div>
-          <h3 style={{ color: '#065f46', fontSize: '1.1rem', fontWeight: 700 }}>✅ Attendance Looking Good</h3>
-          <p style={{ color: '#047857', fontSize: '0.9rem', marginTop: '2px' }}>
-            Overall: {overallPercentage}%<br/>You're maintaining healthy attendance.
+          <h4 style={{ color: 'var(--pastel-mint-text)', fontSize: '1rem', fontWeight: 800 }}>
+            Attendance in Good Standing ✨
+          </h4>
+          <p style={{ color: 'var(--text-main)', fontSize: '0.85rem', marginTop: '2px' }}>
+            Overall attendance is <strong>{overallPercentage}%</strong>. Keep up the consistent schedule!
           </p>
         </div>
       </div>
@@ -50,57 +85,83 @@ export const LowAttendanceBanner = ({ overallPercentage, lowSubjects = [], statu
   const isCritical = overallPercentage < 65 || lowSubjects.some(s => s.percentage < 65);
 
   return (
-    <div className="card" style={{
-      background: isCritical
-        ? 'linear-gradient(135deg, #fee2e2 0%, #fff1f1 100%)'
-        : 'linear-gradient(135deg, #fef3c7 0%, #fffbeb 100%)',
-      borderColor: isCritical ? '#fca5a5' : '#fde68a',
-      marginBottom: '24px'
-    }}>
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: '16px', marginBottom: lowSubjects.length > 0 ? '16px' : 0 }}>
-        {isCritical ? <AlertOctagon size={36} color="#ef4444" /> : <AlertTriangle size={36} color="#f59e0b" />}
+    <div
+      className="card"
+      style={{
+        backgroundColor: isCritical ? 'var(--pastel-rose-bg)' : 'var(--pastel-peach-bg)',
+        borderColor: isCritical ? 'var(--pastel-rose-border)' : 'var(--pastel-peach-border)'
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: '14px', marginBottom: lowSubjects.length > 0 ? '16px' : 0 }}>
+        <div
+          style={{
+            width: '42px',
+            height: '42px',
+            borderRadius: '12px',
+            backgroundColor: '#ffffff',
+            border: `1px solid ${isCritical ? 'var(--pastel-rose-border)' : 'var(--pastel-peach-border)'}`,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            color: isCritical ? 'var(--pastel-rose-text)' : 'var(--pastel-peach-text)',
+            flexShrink: 0
+          }}
+        >
+          {isCritical ? <AlertOctagon size={22} /> : <AlertTriangle size={22} />}
+        </div>
         <div style={{ flex: 1 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h3 style={{ color: isCritical ? '#991b1b' : '#92400e', fontSize: '1.1rem', fontWeight: 700 }}>
-              {isCritical
-                ? '🚨 Critical Attendance Warning'
-                : '⚠️ Attendance Warning'}
-            </h3>
-            <span className="badge" style={{
-              background: isCritical ? '#ef4444' : '#f59e0b',
-              color: 'white',
-              fontSize: '0.85rem'
-            }}>
+            <h4 style={{ color: isCritical ? 'var(--pastel-rose-text)' : 'var(--pastel-peach-text)', fontSize: '1rem', fontWeight: 800 }}>
+              {isCritical ? 'Attendance Critical Alert' : 'Attendance Notice'}
+            </h4>
+            <span
+              className="badge"
+              style={{
+                backgroundColor: isCritical ? 'var(--pastel-rose-accent)' : 'var(--pastel-peach-accent)',
+                color: 'white',
+                fontSize: '0.75rem',
+                fontWeight: 700
+              }}
+            >
               Overall: {overallPercentage}%
             </span>
           </div>
-          <p style={{ color: isCritical ? '#7f1d1d' : '#78350f', fontSize: '0.9rem', marginTop: '4px' }}>
+          <p style={{ color: 'var(--text-main)', fontSize: '0.86rem', marginTop: '3px', lineHeight: 1.4 }}>
             {isCritical
-              ? 'Your attendance has dropped below 65%.'
-              : 'Try to attend upcoming classes regularly.'}
+              ? 'Your attendance has dropped below 65%. Please attend upcoming classes to avoid detention.'
+              : 'Your attendance is slightly below the 75% required target. Check the subjects below.'}
           </p>
         </div>
       </div>
 
       {lowSubjects.length > 0 && (
-        <div style={{ background: 'white', borderRadius: 'var(--radius-md)', padding: '16px', border: '1px solid var(--border-light)' }}>
+        <div
+          style={{
+            backgroundColor: '#ffffff',
+            borderRadius: 'var(--radius-md)',
+            padding: '14px',
+            border: '1px solid var(--border-light)'
+          }}
+        >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-            <h4 style={{ fontSize: '0.9rem', fontWeight: 700, color: '#334155' }}>Low Attendance Subjects</h4>
+            <span style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-main)' }}>
+              Subjects Requiring Attention ({lowSubjects.length})
+            </span>
             <button
               className="btn btn-ai"
               onClick={() => navigate('/ai-study-buddy')}
-              style={{ padding: '6px 14px', fontSize: '0.8rem' }}
+              style={{ padding: '5px 12px', fontSize: '0.78rem' }}
             >
-              <Bot size={14} /> Catch up with AI Study Buddy
+              <Bot size={13} /> AI Recovery
             </button>
           </div>
 
           <div className="table-responsive">
-            <table className="klaso-table" style={{ fontSize: '0.85rem' }}>
+            <table className="klaso-table" style={{ fontSize: '0.82rem' }}>
               <thead>
                 <tr>
                   <th>Subject</th>
-                  <th>Attendance %</th>
+                  <th>Attendance</th>
                   <th>Faculty</th>
                   <th>Status</th>
                 </tr>
@@ -109,13 +170,13 @@ export const LowAttendanceBanner = ({ overallPercentage, lowSubjects = [], statu
                 {lowSubjects.map(sub => (
                   <tr key={sub.subject_id}>
                     <td style={{ fontWeight: 600 }}>{sub.subject_code} - {sub.subject_name}</td>
-                    <td style={{ fontWeight: 700, color: sub.percentage < 65 ? '#ef4444' : '#f59e0b' }}>
-                      {sub.percentage}% ({sub.attended}/{sub.total_classes} classes)
+                    <td style={{ fontWeight: 700, color: sub.percentage < 65 ? 'var(--pastel-rose-text)' : 'var(--pastel-peach-text)' }}>
+                      {sub.percentage}% ({sub.attended}/{sub.total_classes})
                     </td>
-                    <td>{sub.faculty_name}</td>
+                    <td style={{ color: 'var(--text-muted)' }}>{sub.faculty_name}</td>
                     <td>
                       <span className={`badge ${sub.percentage < 65 ? 'badge-critical' : 'badge-warning'}`}>
-                        {sub.percentage < 65 ? '🔴 Critical' : '🟡 Low'}
+                        {sub.percentage < 65 ? 'Critical' : 'Low'}
                       </span>
                     </td>
                   </tr>

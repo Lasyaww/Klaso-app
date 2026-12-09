@@ -99,12 +99,15 @@ def db_session():
     Base.metadata.drop_all(bind=engine)
 
 @pytest.fixture(scope="function")
-def client(db_session):
+def client(db_session, monkeypatch):
     def override_get_db():
         try:
             yield db_session
         finally:
             pass
+
+    # Mock init_db_and_seed so it doesn't run during TestClient lifespan
+    monkeypatch.setattr("app.main.init_db_and_seed", lambda: None)
 
     app.dependency_overrides[get_db] = override_get_db
     with TestClient(app) as c:

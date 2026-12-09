@@ -3,9 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { LowAttendanceBanner } from '../components/LowAttendanceBanner';
 import { MissedClassCard } from '../components/MissedClassCard';
+import { SmartAttendanceCalculator } from '../components/SmartAttendanceCalculator';
 import {
   Calendar, Clock, MapPin, Bot, BookOpen, Award, UserCheck,
-  Sparkles, CheckCircle2, ArrowRight, AlertCircle, Layers, Library
+  Sparkles, CheckCircle2, ArrowRight, AlertCircle, Library, Calculator
 } from 'lucide-react';
 import api from '../services/api';
 
@@ -48,8 +49,8 @@ export const StudentDashboard = () => {
 
   if (loading) {
     return (
-      <div style={{ padding: '40px', textAlign: 'center', color: '#64748b' }}>
-        Loading Klaso Student Workspace...
+      <div style={{ padding: '60px', textAlign: 'center', color: 'var(--text-muted)' }}>
+        Loading your student dashboard...
       </div>
     );
   }
@@ -67,171 +68,293 @@ export const StudentDashboard = () => {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-      {/* Welcome Banner */}
-      <div className="card glass-panel" style={{
-        background: 'linear-gradient(135deg, #1e1b4b 0%, #312e81 60%, #4338ca 100%)',
-        color: 'white',
-        padding: '28px 32px',
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        boxShadow: 'var(--shadow-lg)'
-      }}>
+      {/* Aesthetic Pastel Welcome Card */}
+      <div
+        className="card"
+        style={{
+          background: 'linear-gradient(135deg, #f5f3ff 0%, #e0f2fe 60%, #ede9fe 100%)',
+          border: '1px solid rgba(167, 139, 250, 0.25)',
+          borderRadius: 'var(--radius-xl)',
+          padding: '28px 32px',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: '18px',
+          boxShadow: 'var(--shadow-card)'
+        }}
+      >
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.88rem', color: '#a5b4fc', marginBottom: '6px' }}>
-            <Calendar size={16} /> {todayFormatted}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.84rem', color: '#6d28d9', fontWeight: 600, marginBottom: '6px' }}>
+            <Calendar size={15} /> {todayFormatted}
+            {user?.department && (
+              <>
+                <span style={{ color: '#c4b5fd' }}>•</span>
+                <span>{user.department}</span>
+              </>
+            )}
           </div>
-          <h2 style={{ fontSize: '1.8rem', fontWeight: 800 }}>
+          <h2 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--text-main)' }}>
             {getGreeting()}, {user?.full_name?.split(' ')[0] || 'Student'} 👋
           </h2>
-          <p style={{ fontSize: '1.05rem', color: '#e0e7ff', marginTop: '4px' }}>
-            Ready to learn today? Let's check your schedules and study goals.
+          <p style={{ fontSize: '0.94rem', color: 'var(--text-muted)', marginTop: '4px', maxWidth: '520px' }}>
+            Ready for your lectures today? Track your attendance threshold, check room locations, and catch up on missed content.
           </p>
         </div>
 
         <button
           className="btn btn-ai"
           onClick={() => navigate('/ai-study-buddy')}
-          style={{ padding: '12px 24px', fontSize: '0.95rem' }}
+          style={{ padding: '12px 22px', fontSize: '0.92rem', borderRadius: 'var(--radius-lg)' }}
         >
-          <Bot size={20} /> Open AI Study Buddy
+          <Bot size={18} /> Open Missed Class Recovery 🤖
         </button>
       </div>
 
-      {/* Quick Action Shortcuts */}
+      {/* Modern Pastel Quick Actions */}
       <div>
-        <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#334155', marginBottom: '12px' }}>
-          Quick Actions
-        </h3>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '12px' }}>
+        <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-light)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '10px' }}>
+          Quick Shortcuts
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '12px' }}>
           <div
-            className="card"
-            onClick={() => navigate('/semesters')}
-            style={{ padding: '16px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '12px', background: '#f8fafc', borderColor: '#cbd5e1' }}
-          >
-            <Library size={24} color="#0f172a" />
-            <div>
-              <div style={{ fontWeight: 700, fontSize: '0.9rem', color: '#0f172a' }}>Current Semester</div>
-              <div style={{ fontSize: '0.75rem', color: '#64748b' }}>Subjects & Notes</div>
-            </div>
-          </div>
-
-          <div
-            className="card"
-            onClick={() => navigate('/attendance')}
-            style={{ padding: '16px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '12px', background: '#e0e7ff', borderColor: '#c7d2fe' }}
-          >
-            <UserCheck size={24} color="#3730a3" />
-            <div>
-              <div style={{ fontWeight: 700, fontSize: '0.9rem', color: '#3730a3' }}>Check Attendance</div>
-              <div style={{ fontSize: '0.75rem', color: '#4338ca' }}>Subject breakdown</div>
-            </div>
-          </div>
-
-          <div
-            className="card"
-            onClick={() => navigate('/ai-study-buddy')}
-            style={{ padding: '16px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '12px', background: 'rgba(6, 182, 212, 0.12)', borderColor: '#a5f3fc' }}
-          >
-            <Bot size={24} color="#0284c7" />
-            <div>
-              <div style={{ fontWeight: 700, fontSize: '0.9rem', color: '#0369a1' }}>Ask AI Buddy</div>
-              <div style={{ fontSize: '0.75rem', color: '#0284c7' }}>Academic doubt solver</div>
-            </div>
-          </div>
-
-          <div
-            className="card"
-            onClick={() => navigate('/notes')}
-            style={{ padding: '16px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '12px', background: '#fef3c7', borderColor: '#fde68a' }}
-          >
-            <BookOpen size={24} color="#92400e" />
-            <div>
-              <div style={{ fontWeight: 700, fontSize: '0.9rem', color: '#92400e' }}>Revise Notes</div>
-              <div style={{ fontSize: '0.75rem', color: '#b45309' }}>Summaries & PDFs</div>
-            </div>
-          </div>
-
-          <div
-            className="card"
-            onClick={() => navigate('/quizzes')}
-            style={{ padding: '16px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '12px', background: '#d1fae5', borderColor: '#a7f3d0' }}
-          >
-            <Award size={24} color="#065f46" />
-            <div>
-              <div style={{ fontWeight: 700, fontSize: '0.9rem', color: '#065f46' }}>Take Quiz</div>
-              <div style={{ fontSize: '0.75rem', color: '#047857' }}>MCQs & Revision</div>
-            </div>
-          </div>
-
-          <div
-            className="card"
+            className="card card-hover"
             onClick={() => navigate('/timetable')}
-            style={{ padding: '16px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '12px', background: '#f1f5f9', borderColor: '#cbd5e1' }}
+            style={{
+              padding: '16px',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '12px',
+              backgroundColor: '#ffffff',
+              border: '1px solid var(--border-light)'
+            }}
           >
-            <Clock size={24} color="#334155" />
+            <div
+              style={{
+                width: '40px',
+                height: '40px',
+                borderRadius: '10px',
+                backgroundColor: 'var(--pastel-blue-bg)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: 'var(--pastel-blue-text)',
+                flexShrink: 0
+              }}
+            >
+              <Clock size={20} />
+            </div>
             <div>
-              <div style={{ fontWeight: 700, fontSize: '0.9rem', color: '#334155' }}>Today's Classes</div>
-              <div style={{ fontSize: '0.75rem', color: '#64748b' }}>Room & Schedule</div>
+              <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-main)' }}>Timetable</div>
+              <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Room locator</div>
+            </div>
+          </div>
+
+          <div
+            className="card card-hover"
+            onClick={() => navigate('/attendance')}
+            style={{
+              padding: '16px',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '12px',
+              backgroundColor: '#ffffff',
+              border: '1px solid var(--border-light)'
+            }}
+          >
+            <div
+              style={{
+                width: '40px',
+                height: '40px',
+                borderRadius: '10px',
+                backgroundColor: 'var(--pastel-mint-bg)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: 'var(--pastel-mint-text)',
+                flexShrink: 0
+              }}
+            >
+              <UserCheck size={20} />
+            </div>
+            <div>
+              <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-main)' }}>Attendance</div>
+              <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Subject breakdown</div>
+            </div>
+          </div>
+
+          <div
+            className="card card-hover"
+            onClick={() => navigate('/ai-study-buddy')}
+            style={{
+              padding: '16px',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '12px',
+              backgroundColor: '#ffffff',
+              border: '1px solid var(--border-light)'
+            }}
+          >
+            <div
+              style={{
+                width: '40px',
+                height: '40px',
+                borderRadius: '10px',
+                backgroundColor: 'var(--pastel-lavender-bg)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: 'var(--pastel-lavender-text)',
+                flexShrink: 0
+              }}
+            >
+              <Bot size={20} />
+            </div>
+            <div>
+              <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-main)' }}>AI Recovery</div>
+              <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Catch up on lectures</div>
+            </div>
+          </div>
+
+          <div
+            className="card card-hover"
+            onClick={() => navigate('/notes')}
+            style={{
+              padding: '16px',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '12px',
+              backgroundColor: '#ffffff',
+              border: '1px solid var(--border-light)'
+            }}
+          >
+            <div
+              style={{
+                width: '40px',
+                height: '40px',
+                borderRadius: '10px',
+                backgroundColor: 'var(--pastel-butter-bg)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: 'var(--pastel-butter-text)',
+                flexShrink: 0
+              }}
+            >
+              <BookOpen size={20} />
+            </div>
+            <div>
+              <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-main)' }}>Class Notes</div>
+              <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>PDFs & Slides</div>
+            </div>
+          </div>
+
+          <div
+            className="card card-hover"
+            onClick={() => navigate('/semesters')}
+            style={{
+              padding: '16px',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '12px',
+              backgroundColor: '#ffffff',
+              border: '1px solid var(--border-light)'
+            }}
+          >
+            <div
+              style={{
+                width: '40px',
+                height: '40px',
+                borderRadius: '10px',
+                backgroundColor: 'var(--pastel-peach-bg)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: 'var(--pastel-peach-text)',
+                flexShrink: 0
+              }}
+            >
+              <Library size={20} />
+            </div>
+            <div>
+              <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-main)' }}>Semesters</div>
+              <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Curriculum catalog</div>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Attendance Overview Card */}
-      <div style={{ display: 'grid', gridTemplateColumns: '320px 1fr', gap: '24px' }}>
-        <div className="card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+      {/* Attendance Overview & Low Attendance Alert */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '20px' }}>
+        {/* Attendance Circle Card */}
+        <div className="card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', backgroundColor: '#ffffff' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h3 style={{ fontSize: '1.05rem', fontWeight: 700 }}>Attendance Overview</h3>
+            <h3 style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-main)' }}>Attendance Status</h3>
             <span className={`badge ${status === 'Good' ? 'badge-good' : status === 'Warning' ? 'badge-warning' : status === 'No Data' ? 'badge-neutral' : 'badge-critical'}`}>
-              {status === 'Good' ? '🟢 Good' : status === 'Warning' ? '🟡 Low' : status === 'No Data' ? '⚪ No Data' : '🔴 Critical'}
+              {status === 'Good' ? 'On Track' : status === 'Warning' ? 'Caution' : status === 'No Data' ? 'No Data' : 'Critical'}
             </span>
           </div>
 
-          {/* Progress Circular Display */}
-          <div style={{ textAlign: 'center', margin: '20px 0' }}>
-            <div style={{
-              width: '130px',
-              height: '130px',
-              borderRadius: '50%',
-              background: `conic-gradient(${overallPct >= 75 ? '#10b981' : overallPct >= 65 ? '#f59e0b' : '#ef4444'} ${overallPct * 3.6}deg, #e2e8f0 0deg)`,
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: '12px',
-              boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.1)'
-            }}>
-              <div style={{
-                width: '106px',
-                height: '106px',
+          {/* Progress Circular Display with Pastel Conic Gradient */}
+          <div style={{ textAlign: 'center', margin: '22px 0' }}>
+            <div
+              style={{
+                width: '136px',
+                height: '136px',
                 borderRadius: '50%',
-                background: 'white',
-                display: 'flex',
-                flexDirection: 'column',
+                background: `conic-gradient(${overallPct >= 75 ? 'var(--pastel-mint-accent)' : overallPct >= 65 ? 'var(--pastel-peach-accent)' : 'var(--pastel-rose-accent)'} ${overallPct * 3.6}deg, #f1f0ea 0deg)`,
+                display: 'inline-flex',
                 alignItems: 'center',
-                justifyContent: 'center'
-              }}>
-                <span style={{ fontSize: '1.7rem', fontWeight: 800, color: '#0f172a' }}>
+                justifyContent: 'center',
+                padding: '12px',
+                boxShadow: 'inset 0 1px 3px rgba(0,0,0,0.06)'
+              }}
+            >
+              <div
+                style={{
+                  width: '112px',
+                  height: '112px',
+                  borderRadius: '50%',
+                  background: '#ffffff',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  boxShadow: 'var(--shadow-subtle)'
+                }}
+              >
+                <span style={{ fontSize: '1.65rem', fontWeight: 800, color: 'var(--text-main)', lineHeight: 1 }}>
                   {status === 'No Data' ? 'N/A' : `${overallPct}%`}
                 </span>
-                <span style={{ fontSize: '0.7rem', color: '#64748b', textTransform: 'uppercase' }}>Overall</span>
+                <span style={{ fontSize: '0.68rem', color: 'var(--text-light)', fontWeight: 600, textTransform: 'uppercase', marginTop: '3px' }}>
+                  Overall
+                </span>
               </div>
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', fontSize: '0.85rem', textAlign: 'center' }}>
-            <div style={{ background: '#f8fafc', padding: '10px', borderRadius: '8px' }}>
-              <div style={{ color: '#64748b', fontSize: '0.75rem' }}>Attended</div>
-              <div style={{ fontWeight: 700, fontSize: '1.1rem', color: '#10b981' }}>{attendanceData?.total_attended || 0}</div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', fontSize: '0.82rem', textAlign: 'center' }}>
+            <div style={{ backgroundColor: 'var(--pastel-mint-bg)', padding: '12px', borderRadius: 'var(--radius-md)', border: '1px solid var(--pastel-mint-border)' }}>
+              <div style={{ color: 'var(--pastel-mint-text)', fontSize: '0.74rem', fontWeight: 600 }}>Attended Classes</div>
+              <div style={{ fontWeight: 800, fontSize: '1.2rem', color: 'var(--pastel-mint-text)', marginTop: '2px' }}>
+                {attendanceData?.total_attended || 0}
+              </div>
             </div>
-            <div style={{ background: '#f8fafc', padding: '10px', borderRadius: '8px' }}>
-              <div style={{ color: '#64748b', fontSize: '0.75rem' }}>Missed</div>
-              <div style={{ fontWeight: 700, fontSize: '1.1rem', color: '#ef4444' }}>{attendanceData?.total_missed || 0}</div>
+            <div style={{ backgroundColor: 'var(--pastel-rose-bg)', padding: '12px', borderRadius: 'var(--radius-md)', border: '1px solid var(--pastel-rose-border)' }}>
+              <div style={{ color: 'var(--pastel-rose-text)', fontSize: '0.74rem', fontWeight: 600 }}>Missed Classes</div>
+              <div style={{ fontWeight: 800, fontSize: '1.2rem', color: 'var(--pastel-rose-text)', marginTop: '2px' }}>
+                {attendanceData?.total_missed || 0}
+              </div>
             </div>
           </div>
         </div>
 
-        {/* Low Attendance Warning System Banner & Breakdown */}
+        {/* Low Attendance Warning Banner */}
         <LowAttendanceBanner
           overallPercentage={overallPct}
           lowSubjects={attendanceData?.low_subjects || []}
@@ -239,62 +362,163 @@ export const StudentDashboard = () => {
         />
       </div>
 
-      {/* Class Location / Today's Classes */}
+      {/* Integrated Smart Attendance Calculator Widget */}
+      <SmartAttendanceCalculator attendanceData={attendanceData} />
+
+      {/* Today's Classes & Locations */}
       <div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-          <h3 style={{ fontSize: '1.1rem', fontWeight: 700 }}>Today's Classes & Locations 📍</h3>
-          <button className="btn btn-outline" onClick={() => navigate('/timetable')} style={{ padding: '6px 12px', fontSize: '0.82rem' }}>
-            View Full Timetable
+          <div>
+            <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              Today's Scheduled Classes 📍
+            </h3>
+            <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+              Classes scheduled for {dayName}. Check room numbers and building blocks.
+            </p>
+          </div>
+          <button
+            className="btn btn-secondary"
+            onClick={() => navigate('/timetable')}
+            style={{ padding: '6px 14px', fontSize: '0.82rem' }}
+          >
+            Weekly Timetable →
           </button>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
-          {todayClasses.map(c => (
-            <div key={c.id} className="card" style={{ borderLeft: '4px solid var(--primary)', background: 'white' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <div>
-                  <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--primary)' }}>{c.subject_code}</span>
-                  <h4 style={{ fontSize: '1.05rem', fontWeight: 700, marginTop: '2px' }}>{c.subject_name}</h4>
-                  <p style={{ fontSize: '0.85rem', color: '#64748b' }}>Faculty: {c.faculty_name}</p>
+        {todayClasses.length === 0 ? (
+          <div
+            className="card"
+            style={{
+              textAlign: 'center',
+              padding: '36px 20px',
+              backgroundColor: '#ffffff',
+              borderRadius: 'var(--radius-lg)'
+            }}
+          >
+            <Clock size={28} color="var(--text-light)" style={{ margin: '0 auto 8px' }} />
+            <h4 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)' }}>
+              No Classes Scheduled for Today
+            </h4>
+            <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)', marginTop: '3px' }}>
+              You have no active lectures scheduled for {dayName}. Review your notes or explore the weekly schedule.
+            </p>
+          </div>
+        ) : (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
+            {todayClasses.map((c) => (
+              <div
+                key={c.id}
+                className="card card-hover"
+                style={{
+                  borderLeft: '4px solid var(--primary)',
+                  backgroundColor: '#ffffff',
+                  padding: '20px'
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                  <div>
+                    <span
+                      className="badge"
+                      style={{
+                        backgroundColor: 'var(--primary-light)',
+                        color: 'var(--primary-text)',
+                        fontSize: '0.72rem',
+                        fontWeight: 700
+                      }}
+                    >
+                      {c.subject_code}
+                    </span>
+                    <h4 style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-main)', marginTop: '6px' }}>
+                      {c.subject_name}
+                    </h4>
+                    <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                      Prof: {c.faculty_name}
+                    </p>
+                  </div>
+                  <span
+                    className="badge"
+                    style={{
+                      backgroundColor: 'var(--bg-subtle)',
+                      border: '1px solid var(--border-light)',
+                      color: 'var(--text-main)',
+                      fontSize: '0.74rem'
+                    }}
+                  >
+                    {c.start_time} - {c.end_time}
+                  </span>
                 </div>
-                <span className="badge" style={{ background: '#f1f5f9', color: '#334155' }}>
-                  {c.start_time} - {c.end_time}
-                </span>
-              </div>
 
-              <div style={{ marginTop: '16px', paddingTop: '12px', borderTop: '1px solid var(--border-light)', display: 'flex', alignItems: 'center', gap: '8px', color: '#334155', fontWeight: 600, fontSize: '0.9rem' }}>
-                <MapPin size={18} color="#ef4444" />
-                <span>📍 {c.block} — {c.room_number}</span>
-                <span style={{ fontSize: '0.78rem', color: '#94a3b8', fontWeight: 400 }}>({c.building_name})</span>
+                <div
+                  style={{
+                    marginTop: '16px',
+                    paddingTop: '12px',
+                    borderTop: '1px solid var(--border-light)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    color: 'var(--text-main)',
+                    fontSize: '0.86rem',
+                    fontWeight: 600
+                  }}
+                >
+                  <MapPin size={16} color="var(--pastel-rose-accent)" />
+                  <span>{c.block} — {c.room_number}</span>
+                  <span style={{ fontSize: '0.75rem', color: 'var(--text-light)', fontWeight: 400 }}>
+                    ({c.building_name})
+                  </span>
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
 
-      {/* Missed Class Cards Section */}
+      {/* Missed Classes Recovery Section */}
       <div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-          <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: missedClasses.length > 0 ? '#ef4444' : '#10b981', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            {missedClasses.length > 0 ? <AlertCircle size={20} /> : <CheckCircle2 size={20} />} Missed Classes ({missedClasses.length})
-          </h3>
+          <div>
+            <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              Missed Lectures & Recovery ({missedClasses.length})
+            </h3>
+            <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+              Catch up on lecture notes, AI summaries, and practice quizzes for classes you missed.
+            </p>
+          </div>
           {missedClasses.length > 0 && (
-            <span style={{ fontSize: '0.82rem', color: '#64748b' }}>
-              Click any missed class to launch AI Study Buddy for lecture recap!
-            </span>
+            <button
+              className="btn btn-ai"
+              onClick={() => navigate('/ai-study-buddy')}
+              style={{ padding: '6px 14px', fontSize: '0.82rem' }}
+            >
+              Open Recovery Assistant
+            </button>
           )}
         </div>
 
         {missedClasses.length > 0 ? (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
-            {missedClasses.map(mc => (
-              <MissedClassCard key={mc.attendance_id} missedClass={mc} />
+            {missedClasses.map((mc) => (
+              <MissedClassCard key={mc.attendance_id || mc.id} missedClass={mc} />
             ))}
           </div>
         ) : (
-          <div className="card" style={{ background: '#ecfdf5', borderColor: '#a7f3d0', textAlign: 'center', padding: '32px' }}>
-            <h4 style={{ fontSize: '1.2rem', fontWeight: 700, color: '#065f46', marginBottom: '8px' }}>🎉 Great job!</h4>
-            <p style={{ color: '#047857' }}>You haven't missed any classes.<br/>Keep up your attendance!</p>
+          <div
+            className="card"
+            style={{
+              backgroundColor: 'var(--pastel-mint-bg)',
+              borderColor: 'var(--pastel-mint-border)',
+              textAlign: 'center',
+              padding: '36px 20px',
+              borderRadius: 'var(--radius-lg)'
+            }}
+          >
+            <CheckCircle2 size={32} color="var(--pastel-mint-accent)" style={{ margin: '0 auto 8px' }} />
+            <h4 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--pastel-mint-text)' }}>
+              Great Job! No Missed Classes
+            </h4>
+            <p style={{ color: 'var(--text-main)', fontSize: '0.86rem', marginTop: '3px' }}>
+              You haven't missed any lectures. Your attendance is in great standing!
+            </p>
           </div>
         )}
       </div>

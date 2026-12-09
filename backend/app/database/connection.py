@@ -4,9 +4,14 @@ from sqlalchemy.orm import sessionmaker
 import os
 from dotenv import load_dotenv
 
+BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+load_dotenv(os.path.join(BACKEND_DIR, ".env"))
 load_dotenv()
 
-DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./klaso.db")
+DEFAULT_DB_PATH = os.path.join(BACKEND_DIR, "klaso.db").replace("\\", "/")
+DATABASE_URL = os.getenv("DATABASE_URL")
+if not DATABASE_URL or DATABASE_URL == "sqlite:///./klaso.db":
+    DATABASE_URL = f"sqlite:///{DEFAULT_DB_PATH}"
 
 connect_args = {}
 if DATABASE_URL.startswith("sqlite"):

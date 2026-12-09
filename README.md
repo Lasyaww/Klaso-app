@@ -1,89 +1,66 @@
-# KLASO — Student Attendance Management System with AI Study Buddy 🤖
+# Klaso — Smart Student Attendance & Missed Class Recovery App
 
-> **Tagline:** "Smart Attendance. Smarter Learning."
-
-Klaso is a complete, modern, student-friendly **Student Attendance Management Web Application** featuring dynamic attendance calculation, automatic low-attendance warning systems, classroom location locator, faculty management, master admin control, and an integrated academic **AI Study Buddy**.
-
----
-
-## Key Features
-
-1. **Brand Identity & Splash Screen**:
-   - Original Klaso Academic Cap + AI Sparkle Logo.
-   - Branded loading splash screen on app startup.
-
-2. **Role-Based Authentication & Verification**:
-   - Separate login & signup flows for **Student**, **Faculty**, and **Admin**.
-   - Authorized college email domain validation (`@klaso.edu`).
-   - 6-digit OTP verification flow for signup and password reset.
-
-3. **Student Dashboard & Attendance Engine**:
-   - Real-time overall & subject-wise attendance calculation.
-   - **Low Attendance Warning System**:
-     - 🟢 Good (≥75%)
-     - 🟡 Low Warning (65% - 74%)
-     - 🔴 Critical Alert (<65%) with breakdown table of low-attendance subjects.
-   - **Today's Classes & Location**: Displays exact Building, Block, and Room Number (e.g. `📍 Block B — Room 204`).
-   - **Missed Class Cards**: Generates cards when marked absent. Clicking launches AI Study Buddy pre-loaded with that missed class recap!
-
-4. **AI Study Buddy 🤖**:
-   - **Strict Academic Guardrails**: Rejects non-academic prompts (jokes, movies, sports) with friendly academic redirects.
-   - **Context-Aware Academic Chat**: Doubts clarification in student subjects.
-   - **Note Summarizer & Exam Revision Mode**: Generates Quick Summaries, Key Concepts, Definitions, Exam Points, and Last-minute Revisions.
-   - **AI Quiz Generator**: Generates 5 dynamic MCQs with score reports and detailed explanations.
-   - **Missed Class AI Assistant**: Provides recap, lecture notes link, and missed lecture quizzes.
-
-5. **Faculty Workspace**:
-   - View assigned classes and mark attendance (individual & bulk checkboxes).
-   - Low attendance warning roster for students.
-   - Upload PDF/text notes and lecture materials.
-
-6. **Admin Control Panel**:
-   - Campus overview analytics (Total Students, Faculty, Subjects, Classes, Attendance %).
-   - Manage authorized college email domains (`@klaso.edu`).
-   - User account management (Activate/Deactivate).
-
----
+Klaso is a full-stack Student Attendance Management System with role-based dashboards (**Student**, **Faculty**, and **Admin**) and an AI-powered **Missed Class Recovery Assistant** powered by Groq and ChromaDB.
 
 ## Tech Stack
-
-- **Frontend**: React.js 18, Vite, React Router v6, CSS3 Glassmorphism design system, Lucide Icons.
-- **Backend**: Python 3.10+, FastAPI, SQLAlchemy ORM, Pydantic v2, `python-jose` (JWT), `passlib` (`bcrypt`).
-- **Database**: SQLite (`klaso.db`) out of the box with full support for PostgreSQL.
-- **AI Engine**: Integrated Google Gemini API (`GEMINI_API_KEY`) with intelligent internal offline fallback engine.
+- **Backend:** Python, FastAPI, SQLAlchemy, SQLite, JWT + bcrypt, Groq API, ChromaDB
+- **Frontend:** React 18, Vite, React Router, Axios
 
 ---
 
-## Demo Test Accounts & Credentials
+## First-Time Setup
 
-| Role | College Email | ID / Reg No | Password | Notes |
-| :--- | :--- | :--- | :--- | :--- |
-| **Student** | `lasya@klaso.edu` | `22ABC123` | `Student@123` | Has low attendance in DS (60%) & DBMS (70%) to test warnings & missed class cards |
-| **Student** | `rahul@klaso.edu` | `22ABC124` | `Student@123` | Good attendance (88%) |
-| **Faculty** | `dr.kumar@klaso.edu` | `FAC001` | `Faculty@123` | Teaches Data Structures |
-| **Faculty** | `prof.priya@klaso.edu` | `FAC002` | `Faculty@123` | Teaches DBMS & Computer Networks |
-| **Admin** | `admin@klaso.edu` | `ADM001` | `Admin@123` | Master System Administrator |
-
----
-
-## How to Run Locally
-
-### 1. Start the FastAPI Backend
+### 1. Configure Environment Variables
+Copy `.env.example` into `backend/.env` and add your Groq API key:
 ```bash
+cp .env.example backend/.env
+```
+Open `backend/.env` and set:
+- `SECRET_KEY` — any long random secret string for JWT signing
+- `GROQ_API_KEY` — your Groq API key from https://console.groq.com
+
+### 2. Install Backend Dependencies
+```powershell
 cd backend
 python -m venv venv
-# Activate virtual environment:
-# Windows: venv\Scripts\activate
-# Linux/macOS: source venv/bin/activate
+.\venv\Scripts\activate
 pip install -r requirements.txt
-python -m uvicorn app.main:app --reload --port 8000
 ```
-Backend API docs available at: `http://127.0.0.1:8000/docs`
 
-### 2. Start the React Frontend
-```bash
+### 3. Install Frontend Dependencies
+```powershell
 cd frontend
 npm install
+```
+
+---
+
+## How to Run the App
+
+Open **two terminals** from the project root:
+
+**Terminal 1 — Start the Backend (FastAPI):**
+```powershell
+cd backend
+.\venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+- API Docs: http://127.0.0.1:8000/docs
+
+**Terminal 2 — Start the Frontend (React + Vite):**
+```powershell
+cd frontend
 npm run dev
 ```
-Frontend application opens at: `http://localhost:5173`
+- Web App: http://localhost:5173
+
+> On first launch with an empty database, Klaso automatically initializes SQLite tables and seeds default Student, Faculty, and Admin accounts. You can also run `backend\seed_demo.py` to generate a standalone 30-day demo dataset.
+
+---
+
+## Default Demo Accounts
+
+| Role | Email | ID / Reg No | Password |
+| :--- | :--- | :--- | :--- |
+| **Student** | `lasya@klaso.edu` | `22ABC123` | `Student@123` |
+| **Faculty** | `dr.kumar@klaso.edu` | `FAC001` | `Faculty@123` |
+| **Admin** | `admin@klaso.edu` | `ADM001` | `Admin@123` |

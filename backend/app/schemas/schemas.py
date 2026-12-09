@@ -17,6 +17,7 @@ class LoginRequest(BaseModel):
     password: str
     role: str # 'student', 'faculty', 'admin'
     reg_no: Optional[str] = None
+    registration_number: Optional[str] = None
 
 class ForgotPasswordRequest(BaseModel):
     email: str
@@ -46,6 +47,20 @@ class FacultySignupRequest(BaseModel):
     designation: str
     phone: str
     password: str
+
+class UserCreateAdmin(BaseModel):
+    email: str
+    password: Optional[str] = "Klaso123"
+    full_name: str
+    reg_no: str
+    role: str
+    department: str
+    year: Optional[str] = "3rd Year"
+    section: Optional[str] = "Section A"
+    designation: Optional[str] = None
+
+class MissedClassRequest(BaseModel):
+    attendance_id: int
 
 # Roster Schema
 class RosterCreate(BaseModel):
@@ -229,3 +244,52 @@ class NotificationResponse(BaseModel):
     type: str
     is_read: bool
     created_at: datetime
+
+# Missed Class Recovery Schemas
+class RecoveryProgressUpdateRequest(BaseModel):
+    read_notes_completed: Optional[bool] = None
+    review_summary_completed: Optional[bool] = None
+    review_topics_completed: Optional[bool] = None
+    practice_quiz_completed: Optional[bool] = None
+    quiz_score: Optional[int] = None
+
+class MissedClassRecordResponse(BaseModel):
+    id: int
+    student_id: int
+    attendance_id: int
+    class_session_id: int
+    subject_id: int
+    faculty_id: int
+    subject_name: str
+    subject_code: str
+    faculty_name: str
+    lecture_topic: Optional[str] = None
+    lecture_date: str
+    lecture_time: str
+    attendance_status: str
+    read_notes_completed: bool
+    review_summary_completed: bool
+    review_topics_completed: bool
+    practice_quiz_completed: bool
+    quiz_score: Optional[int] = None
+    quiz_total: int
+    completion_percentage: int
+    created_at: datetime
+
+class QuizQuestionItem(BaseModel):
+    id: int
+    question: str
+    options: List[str]
+    correct_option: int
+    explanation: str
+
+class MissedClassRecoveryDetailResponse(BaseModel):
+    missed_class: dict
+    class_notes: Optional[dict] = None
+    ai_summary: Optional[str] = None
+    key_topics: List[str] = []
+    practice_quiz: List[dict] = []
+    progress: dict
+    has_materials: bool
+    error: Optional[str] = None
+

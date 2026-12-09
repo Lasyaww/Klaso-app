@@ -14,6 +14,9 @@ api.interceptors.request.use(
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
+    if (config.data instanceof FormData) {
+      delete config.headers['Content-Type'];
+    }
     return config;
   },
   (error) => Promise.reject(error)
@@ -23,7 +26,14 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response.data,
   (error) => {
-    const message = error.response?.data?.detail || 'Something went wrong. Please try again.';
+    let message = 'Something went wrong. Please try again.';
+    
+    if (error.message === 'Network Error') {
+      message = 'Network Error: Cannot reach the backend server. Is it running?';
+    } else if (error.response?.data?.detail) {
+      message = error.response.data.detail;
+    }
+    
     return Promise.reject(new Error(message));
   }
 );

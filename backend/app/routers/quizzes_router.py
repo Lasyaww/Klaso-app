@@ -9,6 +9,7 @@ from app.auth.security import get_current_user
 
 router = APIRouter(prefix="/api/quizzes", tags=["Quizzes & Assessment"])
 
+@router.get("", include_in_schema=False)
 @router.get("/")
 def get_quizzes(
     subject_id: int = None,
@@ -59,7 +60,9 @@ def submit_quiz_answers(
     detailed_results = []
 
     for idx, q in enumerate(questions):
-        user_choice = req.answers.get(str(idx)) or req.answers.get(idx)
+        user_choice = req.answers.get(str(idx))
+        if user_choice is None:
+            user_choice = req.answers.get(idx)
         is_correct = False
         if user_choice is not None and int(user_choice) == int(q.get("correct_option")):
             correct_count += 1

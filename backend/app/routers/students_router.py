@@ -4,7 +4,10 @@ from typing import List
 from datetime import datetime
 
 from app.database.connection import get_db
-from app.database.models import User, Attendance, ClassSession, Subject, Classroom, Building, StudentEnrollment
+from app.database.models import (
+    User, Attendance, ClassSession, Subject, Classroom, Building, StudentEnrollment,
+    MissedClassRecord, Note
+)
 from app.auth.security import require_role
 
 router = APIRouter(prefix="/api/students", tags=["Student Features"])
@@ -28,34 +31,55 @@ def get_student_attendance(
         
     target_sem_str = f"{get_ordinal(sem_num)} Semester"
 
-    subjects = db.query(Subject).filter(Subject.semester_number == sem_num).all()
-
+    # Get subjects where student has enrollments or attendance
+    enrollments = db.query(StudentEnrollment).filter(StudentEnrollment.student_id == student_id).all()
+    enrolled_session_ids = [e.class_session_id for e in enrollments]
+    
+    attendance_records = db.query(Attendance).filter(Attendance.student_id == student_id).all()
+    attended_session_ids = [a.class_session_id for a in attendance_records]
+    
+    all_session_ids = list(set(enrolled_session_ids + attended_session_ids))
+    
+    if all_session_ids:
+        sessions = db.query(ClassSession).filter(ClassSession.id.in_(all_session_ids)).all()
+        subject_ids = list(set([s.subject_id for s in sessions]))
+        subjects = db.query(Subject).filter(Subject.id.in_(subject_ids)).all()
+    else:
+        subjects = db.query(Subject).filter(Subject.semester_number == sem_num).all()
     subjects_summary = []
     total_all_classes = 0
     total_all_attended = 0
     missed_records = []
 
     for subj in subjects:
-        session = db.query(ClassSession).join(StudentEnrollment).filter(
-            ClassSession.subject_id == subj.id,
-            StudentEnrollment.student_id == student_id
-        ).first()
-
-        if not session:
-            session = db.query(ClassSession).filter(
-                ClassSession.subject_id == subj.id,
-                ClassSession.semester == target_sem_str,
-                ClassSession.section == (current_user.section or "Section A")
-            ).first()
-
-        fac_name = session.faculty.full_name if session and session.faculty else "Faculty"
+        sessions_for_subj = db.query(ClassSession).filter(ClassSession.subject_id == subj.id).all()
+        session_ids = [s.id for s in sessions_for_subj]
         
         records = []
-        if session:
+        session = None
+        if session_ids:
             records = db.query(Attendance).filter(
                 Attendance.student_id == student_id,
-                Attendance.class_session_id == session.id
+                Attendance.class_session_id.in_(session_ids)
             ).all()
+            
+            if records:
+                session = db.query(ClassSession).filter(ClassSession.id == records[0].class_session_id).first()
+
+        if not session:
+            session = db.query(ClassSession).join(StudentEnrollment).filter(
+                ClassSession.subject_id == subj.id,
+                StudentEnrollment.student_id == student_id
+            ).first()
+
+            if not session:
+                session = db.query(ClassSession).filter(
+                    ClassSession.subject_id == subj.id,
+                    ClassSession.semester == target_sem_str,
+                    ClassSession.section == (current_user.section or "Section A")
+                ).first()
+
+        fac_name = session.faculty.full_name if session and session.faculty else "Faculty"
 
         total = len(records)
         attended = len([r for r in records if r.status in ["present", "late"]])
@@ -88,8 +112,37 @@ def get_student_attendance(
             classroom = session.classroom
             building = classroom.building if classroom else None
             for r in [rec for rec in records if rec.status == "absent"]:
+                m_rec = db.query(MissedClassRecord).filter(
+                    MissedClassRecord.attendance_id == r.id
+                ).first()
+
+                if not m_rec:
+                    latest_note = db.query(Note).filter(
+                        (Note.class_session_id == session.id) | (Note.subject_id == subj.id)
+                    ).order_by(Note.created_at.desc()).first()
+                    default_topic = latest_note.title if latest_note else f"Lecture on {subj.name}"
+
+                    m_rec = MissedClassRecord(
+                        student_id=student_id,
+                        attendance_id=r.id,
+                        class_session_id=session.id,
+                        subject_id=subj.id,
+                        faculty_id=session.faculty_id,
+                        subject_name=subj.name,
+                        subject_code=subj.code,
+                        faculty_name=fac_name,
+                        lecture_topic=default_topic,
+                        lecture_date=r.date,
+                        lecture_time=f"{session.start_time} – {session.end_time}",
+                        attendance_status="Absent",
+                        completion_percentage=0
+                    )
+                    db.add(m_rec)
+                    db.flush()
+
                 missed_records.append({
-                    "missed_class_id": r.id,
+                    "id": m_rec.id,
+                    "missed_class_id": m_rec.id,
                     "attendance_id": r.id,
                     "student_id": student_id,
                     "class_session_id": session.id,
@@ -97,13 +150,22 @@ def get_student_attendance(
                     "subject_code": subj.code,
                     "subject_name": subj.name,
                     "faculty_name": fac_name,
+                    "lecture_topic": m_rec.lecture_topic,
                     "date": r.date,
                     "time": f"{session.start_time} – {session.end_time}",
                     "building_name": building.name if building else "Academic Block B",
                     "block": building.block if building else "Block B",
                     "room_number": classroom.room_number if classroom else "Room 204",
-                    "status": "Absent"
+                    "status": "Absent",
+                    "completion_percentage": m_rec.completion_percentage,
+                    "read_notes_completed": m_rec.read_notes_completed,
+                    "review_summary_completed": m_rec.review_summary_completed,
+                    "review_topics_completed": m_rec.review_topics_completed,
+                    "practice_quiz_completed": m_rec.practice_quiz_completed,
+                    "quiz_score": m_rec.quiz_score
                 })
+
+    db.commit()
             
     # Sort missed records by date descending
     missed_records.sort(key=lambda x: x["date"], reverse=True)

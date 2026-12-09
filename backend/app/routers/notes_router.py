@@ -8,6 +8,7 @@ from app.auth.security import get_current_user
 
 router = APIRouter(prefix="/api/notes", tags=["Notes & Materials"])
 
+@router.get("", include_in_schema=False)
 @router.get("/")
 def get_all_notes(
     subject_id: int = None,

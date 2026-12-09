@@ -2,24 +2,25 @@ import React from 'react';
 
 export const Logo = ({ size = 'medium', showTagline = false, variant = 'default' }) => {
   const sizeMap = {
-    small: { icon: 32, text: '1.25rem', sub: '0.65rem' },
-    medium: { icon: 42, text: '1.65rem', sub: '0.75rem' },
-    large: { icon: 64, text: '2.5rem', sub: '0.9rem' },
+    small: { icon: 28, text: '1.2rem', sub: '0.65rem' },
+    medium: { icon: 38, text: '1.5rem', sub: '0.75rem' },
+    large: { icon: 54, text: '2.2rem', sub: '0.85rem' },
   };
 
   const currentSize = sizeMap[size] || sizeMap.medium;
 
   return (
-    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '12px', userSelect: 'none' }}>
+    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', userSelect: 'none' }}>
       <img
         src="/logo.jpg"
         alt="Klaso Logo"
         width={currentSize.icon}
         height={currentSize.icon}
         style={{
-          borderRadius: '16px',
+          borderRadius: '12px',
           objectFit: 'cover',
-          filter: 'drop-shadow(0 4px 12px rgba(79, 70, 229, 0.25))'
+          border: '1.5px solid rgba(99, 102, 241, 0.15)',
+          boxShadow: '0 2px 8px rgba(99, 102, 241, 0.15)'
         }}
       />
 
@@ -29,12 +30,9 @@ export const Logo = ({ size = 'medium', showTagline = false, variant = 'default'
           style={{
             fontSize: currentSize.text,
             fontWeight: 800,
-            letterSpacing: '0.04em',
-            color: variant === 'light' ? '#FFFFFF' : '#0F172A',
-            lineHeight: 1,
-            background: variant === 'light' ? 'none' : 'linear-gradient(135deg, #4F46E5 0%, #06B6D4 100%)',
-            WebkitBackgroundClip: variant === 'light' ? 'none' : 'text',
-            WebkitTextFillColor: variant === 'light' ? 'white' : 'transparent',
+            letterSpacing: '0.02em',
+            color: variant === 'light' ? '#FFFFFF' : '#1e293b',
+            lineHeight: 1
           }}
         >
           KLASO
@@ -44,12 +42,12 @@ export const Logo = ({ size = 'medium', showTagline = false, variant = 'default'
             style={{
               fontSize: currentSize.sub,
               fontWeight: 600,
-              color: variant === 'light' ? '#93C5FD' : '#64748B',
-              letterSpacing: '0.03em',
-              marginTop: '3px',
+              color: variant === 'light' ? '#E0E7FF' : '#64748B',
+              letterSpacing: '0.02em',
+              marginTop: '2px',
             }}
           >
-            Smart Attendance. Smarter Learning.
+            Smart Student Companion
           </span>
         )}
       </div>

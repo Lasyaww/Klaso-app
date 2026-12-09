@@ -14,12 +14,16 @@ data class LoginRequest(
 
 @Serializable
 data class UserData(
-    val id: String,
-    val first_name: String,
-    val last_name: String,
-    val email: String,
-    val role: String,
-    @SerialName("registration_number") val registrationNumber: String? = null
+    val id: Int = 0,
+    @SerialName("full_name") val fullName: String = "",
+    val email: String = "",
+    val role: String = "",
+    @SerialName("reg_no") val regNo: String? = null,
+    val department: String? = null,
+    val year: String? = null,
+    val section: String? = null,
+    val designation: String? = null,
+    @SerialName("profile_pic") val profilePic: String? = null
 )
 
 @Serializable

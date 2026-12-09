@@ -6,27 +6,32 @@ from dotenv import load_dotenv
 load_dotenv()
 
 VECTOR_DB_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), '../../../../vector_db'))
-chroma_client = None
-collection = None
+_chroma_client = None
+_collection = None
 
-try:
-    chroma_client = chromadb.PersistentClient(path=VECTOR_DB_PATH)
-    sentence_transformer_ef = embedding_functions.SentenceTransformerEmbeddingFunction(model_name="all-MiniLM-L6-v2")
-    collection = chroma_client.get_collection(name="ai_study_buddy_knowledge", embedding_function=sentence_transformer_ef)
-except Exception as e:
-    print(f"Warning: Could not initialize ChromaDB collection. Ensure data is ingested. Error: {e}")
+def get_collection():
+    global _chroma_client, _collection
+    if _collection is None:
+        try:
+            _chroma_client = chromadb.PersistentClient(path=VECTOR_DB_PATH)
+            sentence_transformer_ef = embedding_functions.SentenceTransformerEmbeddingFunction(model_name="all-MiniLM-L6-v2")
+            _collection = _chroma_client.get_collection(name="ai_study_buddy_knowledge", embedding_function=sentence_transformer_ef)
+        except Exception as e:
+            print(f"Warning: Could not initialize ChromaDB collection. Ensure data is ingested. Error: {e}")
+    return _collection
 
 def retrieve_context(query: str, subject_filter: str = None, top_k: int = 4):
     """
     Retrieves the most relevant documents for the given query from ChromaDB.
     """
-    if not collection:
+    col = get_collection()
+    if not col:
         return "", []
         
     where_clause = None
         
     try:
-        results = collection.query(
+        results = col.query(
             query_texts=[query],
             n_results=top_k,
             where=where_clause
@@ -51,7 +56,8 @@ def ingest_document(text: str, source: str, subject: str = "General"):
     """
     Ingests a single document into ChromaDB. Used for faculty uploaded notes.
     """
-    if not collection or not text:
+    col = get_collection()
+    if not col or not text:
         return False
         
     try:
@@ -76,7 +82,7 @@ def ingest_document(text: str, source: str, subject: str = "General"):
             })
             ids.append(f"fac_{base_id}_{i}")
             
-        collection.add(documents=docs, metadatas=metas, ids=ids)
+        col.add(documents=docs, metadatas=metas, ids=ids)
         return True
     except Exception as e:
         print(f"Error ingesting document: {e}")

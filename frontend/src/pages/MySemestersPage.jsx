@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
-import { BookOpen, AlertCircle, CheckCircle2, AlertTriangle, Layers, ChevronRight } from 'lucide-react';
+import { BookOpen, AlertCircle, CheckCircle2, AlertTriangle, Layers, ChevronRight, GraduationCap } from 'lucide-react';
 
 export const MySemestersPage = () => {
   const navigate = useNavigate();
@@ -16,69 +16,114 @@ export const MySemestersPage = () => {
   }, []);
 
   if (loading) {
-    return <div style={{ padding: '40px', textAlign: 'center', color: '#64748b' }}>Loading your academic journey...</div>;
+    return <div style={{ padding: '60px', textAlign: 'center', color: 'var(--text-muted)' }}>Loading academic journey...</div>;
   }
 
   if (!data) return null;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-      <div>
-        <h2 style={{ fontSize: '1.8rem', fontWeight: 800, marginBottom: '8px' }}>📚 My Semesters</h2>
-        <p style={{ color: '#64748b' }}>View and manage your academic journey, subjects, and attendance.</p>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
+      {/* Top Header Card */}
+      <div
+        className="card"
+        style={{
+          background: 'linear-gradient(135deg, #ffffff 0%, #faf9f6 100%)',
+          borderRadius: 'var(--radius-xl)',
+          padding: '24px 28px',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: '16px'
+        }}
+      >
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+            <span
+              style={{
+                width: '32px',
+                height: '32px',
+                borderRadius: '10px',
+                backgroundColor: 'var(--pastel-peach-bg)',
+                border: '1px solid var(--pastel-peach-border)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: 'var(--pastel-peach-text)'
+              }}
+            >
+              <GraduationCap size={18} />
+            </span>
+            <h2 style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--text-main)' }}>
+              My Semesters & Academic Progress
+            </h2>
+          </div>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem' }}>
+            Curriculum overview, enrolled semester tracks, and subject-wise completion status.
+          </p>
+        </div>
       </div>
 
       {/* Progress Section */}
-      <div className="card glass-panel" style={{
-        background: 'linear-gradient(135deg, #1e1b4b 0%, #312e81 100%)',
-        color: 'white',
-        border: 'none',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '20px'
-      }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <div
+        className="card"
+        style={{
+          background: 'linear-gradient(135deg, #f5f3ff 0%, #e0f2fe 60%, #ede9fe 100%)',
+          border: '1px solid rgba(167, 139, 250, 0.25)',
+          borderRadius: 'var(--radius-xl)',
+          padding: '24px 28px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '18px'
+        }}
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
           <div>
-            <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: '#e0e7ff' }}>
-              Semester {data.progress.semester_number} Progress
+            <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-main)' }}>
+              Semester {data.progress.semester_number} Overview
             </h3>
-            <p style={{ fontSize: '0.9rem', color: '#a5b4fc', marginTop: '4px' }}>Current Academic Term</p>
+            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '2px' }}>Current Active Academic Term</p>
           </div>
           <div style={{ textAlign: 'right' }}>
-            <div style={{ fontSize: '2rem', fontWeight: 800, color: data.progress.overall_attendance_percentage >= 75 ? '#34d399' : data.progress.overall_attendance_percentage >= 65 ? '#fbbf24' : '#f87171' }}>
+            <div style={{ fontSize: '1.8rem', fontWeight: 800, color: data.progress.overall_attendance_percentage >= 75 ? 'var(--pastel-mint-text)' : data.progress.overall_attendance_percentage >= 65 ? 'var(--pastel-peach-text)' : 'var(--pastel-rose-text)', lineHeight: 1 }}>
               {data.progress.overall_attendance_percentage}%
             </div>
-            <div style={{ fontSize: '0.8rem', color: '#c7d2fe', textTransform: 'uppercase' }}>Overall Attendance</div>
+            <div style={{ fontSize: '0.74rem', color: 'var(--text-light)', textTransform: 'uppercase', fontWeight: 600, marginTop: '2px' }}>
+              Term Attendance
+            </div>
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '16px' }}>
-          <div style={{ background: 'rgba(255,255,255,0.1)', padding: '16px', borderRadius: '12px', display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <Layers size={24} color="#a5b4fc" />
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '12px' }}>
+          <div style={{ background: '#ffffff', padding: '14px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-light)', display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <Layers size={22} color="var(--primary)" />
             <div>
-              <div style={{ fontSize: '1.2rem', fontWeight: 700 }}>{data.progress.total_subjects}</div>
-              <div style={{ fontSize: '0.75rem', color: '#a5b4fc' }}>Total Subjects</div>
+              <div style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-main)' }}>{data.progress.total_subjects}</div>
+              <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Total Subjects</div>
             </div>
           </div>
-          <div style={{ background: 'rgba(52, 211, 153, 0.1)', border: '1px solid rgba(52, 211, 153, 0.2)', padding: '16px', borderRadius: '12px', display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <CheckCircle2 size={24} color="#34d399" />
+
+          <div style={{ background: 'var(--pastel-mint-bg)', border: '1px solid var(--pastel-mint-border)', padding: '14px', borderRadius: 'var(--radius-md)', display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <CheckCircle2 size={22} color="var(--pastel-mint-text)" />
             <div>
-              <div style={{ fontSize: '1.2rem', fontWeight: 700, color: '#34d399' }}>{data.progress.good_attendance_count}</div>
-              <div style={{ fontSize: '0.75rem', color: '#a5b4fc' }}>Good Attendance</div>
+              <div style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--pastel-mint-text)' }}>{data.progress.good_attendance_count}</div>
+              <div style={{ fontSize: '0.74rem', color: 'var(--pastel-mint-text)' }}>Good Standing</div>
             </div>
           </div>
-          <div style={{ background: 'rgba(251, 191, 36, 0.1)', border: '1px solid rgba(251, 191, 36, 0.2)', padding: '16px', borderRadius: '12px', display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <AlertTriangle size={24} color="#fbbf24" />
+
+          <div style={{ background: 'var(--pastel-peach-bg)', border: '1px solid var(--pastel-peach-border)', padding: '14px', borderRadius: 'var(--radius-md)', display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <AlertTriangle size={22} color="var(--pastel-peach-text)" />
             <div>
-              <div style={{ fontSize: '1.2rem', fontWeight: 700, color: '#fbbf24' }}>{data.progress.low_attendance_count}</div>
-              <div style={{ fontSize: '0.75rem', color: '#a5b4fc' }}>Low Attendance</div>
+              <div style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--pastel-peach-text)' }}>{data.progress.low_attendance_count}</div>
+              <div style={{ fontSize: '0.74rem', color: 'var(--pastel-peach-text)' }}>Needs Attention</div>
             </div>
           </div>
-          <div style={{ background: 'rgba(248, 113, 113, 0.1)', border: '1px solid rgba(248, 113, 113, 0.2)', padding: '16px', borderRadius: '12px', display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <AlertCircle size={24} color="#f87171" />
+
+          <div style={{ background: 'var(--pastel-rose-bg)', border: '1px solid var(--pastel-rose-border)', padding: '14px', borderRadius: 'var(--radius-md)', display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <AlertCircle size={22} color="var(--pastel-rose-text)" />
             <div>
-              <div style={{ fontSize: '1.2rem', fontWeight: 700, color: '#f87171' }}>{data.progress.critical_attendance_count}</div>
-              <div style={{ fontSize: '0.75rem', color: '#a5b4fc' }}>Critical Attendance</div>
+              <div style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--pastel-rose-text)' }}>{data.progress.critical_attendance_count}</div>
+              <div style={{ fontSize: '0.74rem', color: 'var(--pastel-rose-text)' }}>Critical Status</div>
             </div>
           </div>
         </div>
@@ -86,56 +131,50 @@ export const MySemestersPage = () => {
 
       {/* Semesters Grid */}
       <div>
-        <h3 style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: '16px' }}>My Academic Journey</h3>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px' }}>
+        <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-main)', marginBottom: '14px' }}>
+          Semester Progression
+        </h3>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
           {data.semesters.map(sem => (
             <div
               key={sem.semester_number}
               onClick={() => navigate(`/semesters/${sem.semester_number}`)}
-              className="card"
+              className="card card-hover"
               style={{
                 cursor: 'pointer',
-                border: sem.is_current ? '2px solid var(--primary)' : '1px solid var(--border-light)',
-                background: sem.is_current ? '#f8fafc' : 'white',
-                position: 'relative',
+                border: sem.is_current ? '1.5px solid var(--primary)' : '1px solid var(--border-light)',
+                backgroundColor: sem.is_current ? 'var(--pastel-lavender-bg)' : '#ffffff',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '12px',
-                transition: 'transform 0.2s, box-shadow 0.2s',
+                padding: '20px'
               }}
-              onMouseEnter={(e) => { e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.boxShadow = 'var(--shadow-md)'; }}
-              onMouseLeave={(e) => { e.currentTarget.style.transform = 'none'; e.currentTarget.style.boxShadow = 'var(--shadow-sm)'; }}
             >
-              {sem.is_current && (
-                <div style={{ position: 'absolute', top: '-10px', right: '16px', background: 'var(--primary)', color: 'white', padding: '4px 12px', borderRadius: '20px', fontSize: '0.75rem', fontWeight: 700, boxShadow: 'var(--shadow-sm)' }}>
-                  Current Semester
-                </div>
-              )}
-              
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <h4 style={{ fontSize: '1.25rem', fontWeight: 800, color: sem.is_current ? 'var(--primary)' : 'var(--text-main)' }}>
+                <h4 style={{ fontSize: '1.15rem', fontWeight: 800, color: sem.is_current ? 'var(--primary-text)' : 'var(--text-main)' }}>
                   {sem.title}
                 </h4>
-                <div style={{ 
-                  background: sem.status === 'Completed' ? 'var(--success-bg)' : sem.status === 'Upcoming' ? '#f1f5f9' : 'var(--primary-light)',
-                  color: sem.status === 'Completed' ? 'var(--success)' : sem.status === 'Upcoming' ? '#64748b' : 'var(--primary)',
-                  padding: '4px 10px',
-                  borderRadius: '6px',
-                  fontSize: '0.75rem',
-                  fontWeight: 600
+                <div style={{
+                  backgroundColor: sem.status === 'Completed' ? 'var(--pastel-mint-bg)' : sem.status === 'Upcoming' ? 'var(--bg-subtle)' : 'var(--primary-light)',
+                  color: sem.status === 'Completed' ? 'var(--pastel-mint-text)' : sem.status === 'Upcoming' ? 'var(--text-muted)' : 'var(--primary-text)',
+                  border: `1px solid ${sem.status === 'Completed' ? 'var(--pastel-mint-border)' : 'var(--border-light)'}`,
+                  padding: '3px 10px',
+                  borderRadius: '12px',
+                  fontSize: '0.72rem',
+                  fontWeight: 700
                 }}>
                   {sem.status}
                 </div>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#64748b', fontSize: '0.9rem' }}>
-                <BookOpen size={16} />
-                <span>{sem.subject_count} Subjects</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+                <BookOpen size={15} />
+                <span>{sem.subject_count} Courses Enrolled</span>
               </div>
 
-              <div style={{ marginTop: 'auto', paddingTop: '16px', borderTop: '1px solid var(--border-light)', display: 'flex', justifyContent: 'flex-end' }}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.85rem', fontWeight: 600, color: 'var(--primary)' }}>
-                  View Subjects <ChevronRight size={16} />
+              <div style={{ marginTop: 'auto', paddingTop: '14px', borderTop: '1px solid var(--border-light)', display: 'flex', justifyContent: 'flex-end' }}>
+                <span style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.82rem', fontWeight: 700, color: 'var(--primary)' }}>
+                  View Courses <ChevronRight size={15} />
                 </span>
               </div>
             </div>

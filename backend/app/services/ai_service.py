@@ -1,11 +1,24 @@
 import os
 import re
+import sys
+
+if sys.platform.startswith('win'):
+    try:
+        sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+        sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+    except Exception:
+        pass
 import json
 from typing import Dict, Any, Optional
 from dotenv import load_dotenv
 from app.services.rag.rag_pipeline import retrieve_context, build_rag_prompt
 
-load_dotenv()
+BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+env_file = os.path.join(BACKEND_DIR, '.env')
+if os.path.exists(env_file):
+    load_dotenv(env_file)
+else:
+    load_dotenv()
 
 # Initialize Groq AI
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
@@ -86,11 +99,14 @@ def generate_ai_chat_response(
             system_prompt, user_prompt = build_rag_prompt(message, combined_context, mode=mode)
             
             # 17. IMPORTANT DEBUGGING REQUIREMENT
-            print(f"\n--- AI DEBUGGING ---")
-            print(f"User Question: {message}")
-            print(f"Detected Subject: {subject_context or 'General'}")
-            print(f"Retrieved Chunks: {len(sources)} sources")
-            print(f"Context Sent to AI: \n{combined_context[:300]}...")
+            try:
+                print(f"\n--- AI DEBUGGING ---")
+                print(f"User Question: {message}")
+                print(f"Detected Subject: {subject_context or 'General'}")
+                print(f"Retrieved Chunks: {len(sources)} sources")
+                print(f"Context Sent to AI: \n{combined_context[:300]}...")
+            except Exception:
+                pass
             
             if uploaded_image_bytes:
                 b64_img = base64.b64encode(uploaded_image_bytes).decode('utf-8')
@@ -118,8 +134,11 @@ def generate_ai_chat_response(
                 
             reply_text = response.choices[0].message.content
             
-            print(f"AI Response Snippet: {reply_text[:100]}...")
-            print(f"--------------------\n")
+            try:
+                print(f"AI Response Snippet: {reply_text[:100]}...")
+                print(f"--------------------\n")
+            except Exception:
+                pass
             
             # Append sources transparency
             if sources:
@@ -128,8 +147,10 @@ def generate_ai_chat_response(
                 
             if reply_text:
                 return reply_text
+            raise RuntimeError("Empty response received from Groq LLM.")
         except Exception as e:
-            print(f"Groq API error, using internal AI Engine: {e}")
+            print(f"Groq API error: {e}")
+            raise RuntimeError(f"Groq AI service error: {e}")
             
     elif local_model:
         try:
@@ -161,7 +182,7 @@ def generate_ai_chat_response(
         except Exception as e:
             print(f"Local AI API error: {e}")
 
-    return fallback_academic_response(message, subject_context, notes_context, missed_class_context)
+    raise RuntimeError("AI assistant service is currently unavailable. Please click Retry.")
 
 
 def fallback_academic_response(
@@ -361,28 +382,159 @@ def generate_ai_quiz(subject_name: str, topic: str, difficulty: str, num_questio
 def generate_quick_revision_cards(topics: list) -> list:
     """Generate quick short revision cards for a list of topics."""
     prompt = f"""
-    Create a quick 5-minute revision for the following topics: {', '.join(topics)}.
+    Create a quick revision for the following topics: {', '.join(topics)}.
     For each topic, provide a short 'quick definition' and 3 to 4 'key points'.
     
-    You MUST respond with valid JSON matching exactly this schema:
-    [
-      {{
-        "topic_title": "String",
-        "quick_definition": "String",
-        "key_points": ["Point 1", "Point 2", "Point 3"]
-      }}
-    ]
+    You MUST respond with a valid JSON object matching exactly this schema:
+    {{
+      "cards": [
+        {{
+          "topic_title": "String",
+          "quick_definition": "String",
+          "key_points": ["Point 1", "Point 2", "Point 3"]
+        }}
+      ]
+    }}
     Do not include any other text besides the JSON.
     """
     
     try:
         if llm:
             messages = [{"role": "user", "content": prompt}]
-            response = llm.chat.completions.create(model="openai/gpt-oss-20b", messages=messages)
-            raw_json = response.choices[0].message.content.replace("```json", "").replace("```", "").strip()
-            return json.loads(raw_json)
+            response = llm.chat.completions.create(
+                model="openai/gpt-oss-20b",
+                messages=messages,
+                response_format={"type": "json_object"}
+            )
+            text = response.choices[0].message.content.strip()
+            if text.startswith("```json"): text = text[7:]
+            if text.startswith("```"): text = text[3:]
+            if text.endswith("```"): text = text[:-3]
+            
+            data = json.loads(text.strip())
+            if isinstance(data, dict) and "cards" in data:
+                return data["cards"]
+            elif isinstance(data, list):
+                return data
+            return [{"topic_title": t, "quick_definition": f"Core concepts for {t}", "key_points": ["Review lecture notes", "Practice problems"]} for t in topics]
         else:
-            return [{"topic_title": t, "quick_definition": "Revision unavailable without API key.", "key_points": []} for t in topics]
+            return [{"topic_title": t, "quick_definition": f"Quick summary and key formulas for {t}.", "key_points": ["Review definitions", "Check practical applications", "Practice example questions"]} for t in topics]
     except Exception as e:
         print(f"Error generating quick revision cards: {e}")
-        return [{"topic_title": t, "quick_definition": "Revision generation failed.", "key_points": []} for t in topics]
+        return [{"topic_title": t, "quick_definition": f"Review key principles and formulas for {t}.", "key_points": ["Core definitions", "Practice questions", "Exam focus areas"]} for t in topics]
+
+
+def generate_recovery_material_from_notes(pdf_text: str, subject_name: str, lecture_topic: str) -> Dict[str, Any]:
+    """
+    Generates structured recovery material (Lecture Summary, Key Topics, and 5-Question MCQ Quiz)
+    based strictly on uploaded faculty lecture notes using Groq.
+    """
+    if not llm:
+        raise RuntimeError("Groq LLM is not initialized or GROQ_API_KEY is missing.")
+
+    if not pdf_text or not pdf_text.strip():
+        raise ValueError("No text content provided from lecture materials.")
+
+    prompt = f"""You are Klaso's Academic Assistant. Generate missed-class recovery materials based strictly on the uploaded faculty lecture material provided below.
+
+Subject: {subject_name}
+Topic: {lecture_topic}
+
+OFFICIAL LECTURE CONTENT:
+\"\"\"
+{pdf_text[:4500]}
+\"\"\"
+
+Requirements:
+1. "lecture_summary": A comprehensive, student-friendly 3-paragraph summary of the core concepts, principles, and key takeaways taught in this material.
+2. "key_topics": An array of exactly 4 to 6 concise, bulleted key concepts or definitions from the text.
+3. "practice_quiz": An array of exactly 5 multiple-choice questions testing understanding of this material. Each question must have:
+   - "id": integer 1 to 5
+   - "question": clear question string
+   - "options": array of 4 distinct answer strings
+   - "correct_option": integer (0, 1, 2, or 3 representing the index in "options")
+   - "explanation": concise explanation of why the correct option is right.
+
+Respond ONLY with a valid JSON object matching this schema:
+{{
+  "lecture_summary": "string",
+  "key_topics": ["string", "string", ...],
+  "practice_quiz": [
+    {{
+      "id": 1,
+      "question": "string",
+      "options": ["string", "string", "string", "string"],
+      "correct_option": 0,
+      "explanation": "string"
+    }}
+  ]
+}}"""
+
+    messages = [{"role": "user", "content": prompt}]
+    response = llm.chat.completions.create(
+        model="openai/gpt-oss-20b",
+        messages=messages,
+        response_format={"type": "json_object"},
+        timeout=15.0
+    )
+    raw_text = response.choices[0].message.content.strip()
+    if raw_text.startswith("```json"): raw_text = raw_text[7:]
+    if raw_text.startswith("```"): raw_text = raw_text[3:]
+    if raw_text.endswith("```"): raw_text = raw_text[:-3]
+
+    data = json.loads(raw_text.strip())
+
+    summary = data.get("lecture_summary", "").strip()
+    topics = data.get("key_topics", [])
+    quiz = data.get("practice_quiz", [])
+
+    if not isinstance(topics, list): topics = [str(topics)]
+    if not isinstance(quiz, list): quiz = []
+
+    letters = ["A", "B", "C", "D"]
+    normalized_quiz = []
+    for idx, q in enumerate(quiz[:5]):
+        if not isinstance(q, dict): continue
+        question_text = q.get("question", f"Question {idx+1}")
+        options = q.get("options", [])
+        if not isinstance(options, list) or len(options) < 2:
+            continue
+        
+        correct_idx = 0
+        raw_corr = q.get("correct_option")
+        if raw_corr is None:
+            raw_corr = q.get("correct_answer") or q.get("answer")
+        
+        if isinstance(raw_corr, int):
+            correct_idx = max(0, min(len(options) - 1, raw_corr))
+        elif isinstance(raw_corr, str):
+            raw_corr_clean = raw_corr.strip()
+            if raw_corr_clean.upper() in ["A", "B", "C", "D"]:
+                correct_idx = ord(raw_corr_clean.upper()) - ord("A")
+            elif raw_corr_clean.isdigit():
+                correct_idx = max(0, min(len(options) - 1, int(raw_corr_clean)))
+            else:
+                found = False
+                for o_idx, opt_str in enumerate(options):
+                    if raw_corr_clean.lower() == str(opt_str).lower():
+                        correct_idx = o_idx
+                        found = True
+                        break
+                if not found:
+                    correct_idx = 0
+        
+        opt_letter = letters[correct_idx] if correct_idx < len(letters) else "A"
+        normalized_quiz.append({
+            "id": idx + 1,
+            "question": question_text,
+            "options": [str(opt) for opt in options[:4]],
+            "correct_option": correct_idx,
+            "explanation": q.get("explanation", f"Option {opt_letter} is the correct answer based on the lecture material.")
+        })
+
+    return {
+        "lecture_summary": summary,
+        "key_topics": topics,
+        "practice_quiz": normalized_quiz
+    }
+

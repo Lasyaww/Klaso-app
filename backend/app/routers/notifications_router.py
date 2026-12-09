@@ -6,6 +6,7 @@ from app.auth.security import get_current_user
 
 router = APIRouter(prefix="/api/notifications", tags=["Notifications"])
 
+@router.get("", include_in_schema=False)
 @router.get("/")
 def get_user_notifications(
     db: Session = Depends(get_db),

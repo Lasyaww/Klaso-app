@@ -12,6 +12,8 @@ from dotenv import load_dotenv
 from app.database.connection import get_db
 from app.database.models import User
 
+BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+load_dotenv(os.path.join(BACKEND_DIR, ".env"))
 load_dotenv()
 
 SECRET_KEY = os.getenv("SECRET_KEY", "klaso-super-secret-jwt-key-2026-attendance-ai-buddy")

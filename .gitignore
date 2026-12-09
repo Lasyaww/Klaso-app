@@ -1,12 +1,36 @@
+# Dependencies & build artifacts
 node_modules/
 dist/
 build/
+
+# Environment & secrets
 .env
-.DS_Store
-*.log
+.env.*
+!.env.example
+*.bak
+
+# Python virtual environments & cache
 venv/
 backend/venv/
 __pycache__/
 *.pyc
+*.pyo
+
+# Databases & local storage
+*.db
+*.sqlite
+*.sqlite3
+backend/uploads/*
+!backend/uploads/.gitkeep
+
+# Local AI / ML caches & outputs
 backend/local_model/
 backend/results/
+vector_db/
+
+# OS, logs & scratch
+.DS_Store
+Thumbs.db
+*.log
+scratch/
+temp_gh_action/

@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { Logo } from './Logo';
-import { Bell, Search, LogOut, User, Sparkles, AlertTriangle, BookOpen } from 'lucide-react';
+import { Bell, Search, LogOut, User, AlertTriangle, BookOpen, Check } from 'lucide-react';
 import api from '../services/api';
 
-export const Navbar = ({ onSearch, toggleSidebar }) => {
+export const Navbar = ({ onSearch }) => {
   const { user, logout } = useAuth();
   const [notifications, setNotifications] = useState([]);
   const [showNotifs, setShowNotifs] = useState(false);
@@ -13,7 +13,7 @@ export const Navbar = ({ onSearch, toggleSidebar }) => {
   useEffect(() => {
     if (user) {
       api.get('/notifications')
-        .then((res) => setNotifications(res))
+        .then((res) => setNotifications(res || []))
         .catch(() => {});
     }
   }, [user]);
@@ -31,84 +31,126 @@ export const Navbar = ({ onSearch, toggleSidebar }) => {
     }).catch(() => {});
   };
 
+  const getRoleBadgeStyle = (role) => {
+    if (role === 'admin') {
+      return { bg: 'var(--pastel-rose-bg)', text: 'var(--pastel-rose-text)', border: 'var(--pastel-rose-border)' };
+    }
+    if (role === 'faculty') {
+      return { bg: 'var(--pastel-peach-bg)', text: 'var(--pastel-peach-text)', border: 'var(--pastel-peach-border)' };
+    }
+    return { bg: 'var(--pastel-lavender-bg)', text: 'var(--pastel-lavender-text)', border: 'var(--pastel-lavender-border)' };
+  };
+
+  const roleStyle = getRoleBadgeStyle(user?.role);
+
   return (
-    <header className="glass-panel" style={{
-      position: 'sticky',
-      top: 0,
-      zIndex: 100,
-      padding: '12px 24px',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      borderBottom: '1px solid var(--border-light)',
-      boxShadow: 'var(--shadow-sm)'
-    }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+    <header
+      style={{
+        position: 'sticky',
+        top: 0,
+        zIndex: 100,
+        height: '60px',
+        padding: '0 20px',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        backgroundColor: 'rgba(255, 255, 255, 0.92)',
+        backdropFilter: 'blur(16px)',
+        WebkitBackdropFilter: 'blur(16px)',
+        borderBottom: '1px solid var(--border-light)',
+        boxShadow: 'var(--shadow-subtle)'
+      }}
+    >
+      {/* Brand Logo & Role Pill */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
         <Logo size="small" />
-        <span className="badge" style={{
-          background: user?.role === 'admin' ? '#fee2e2' : user?.role === 'faculty' ? '#fef3c7' : '#e0e7ff',
-          color: user?.role === 'admin' ? '#991b1b' : user?.role === 'faculty' ? '#92400e' : '#3730a3',
-          textTransform: 'uppercase',
-          fontSize: '0.72rem',
-          letterSpacing: '0.05em'
-        }}>
-          {user?.role || 'Guest'}
+        <span
+          className="badge"
+          style={{
+            backgroundColor: roleStyle.bg,
+            color: roleStyle.text,
+            border: `1px solid ${roleStyle.border}`,
+            textTransform: 'uppercase',
+            fontSize: '0.68rem',
+            fontWeight: 700,
+            letterSpacing: '0.04em',
+            padding: '2px 8px'
+          }}
+        >
+          {user?.role || 'Student'}
         </span>
       </div>
 
-      {/* Global Search */}
-      <div style={{ position: 'relative', width: '320px', display: 'flex', alignItems: 'center' }}>
-        <Search size={18} style={{ position: 'absolute', left: '12px', color: '#94a3b8' }} />
+      {/* Modern Soft Pill Search (Desktop only) */}
+      <div className="desktop-only" style={{ position: 'relative', width: '320px', display: 'flex', alignItems: 'center' }}>
+        <Search size={16} style={{ position: 'absolute', left: '14px', color: '#94a3b8' }} />
         <input
           type="text"
-          className="form-control"
-          placeholder="Search subjects, notes, faculty, AI..."
+          placeholder="Search subjects, notes, timetable..."
           value={searchQuery}
           onChange={handleSearchChange}
           style={{
-            paddingLeft: '38px',
-            paddingTop: '8px',
-            paddingBottom: '8px',
-            fontSize: '0.88rem',
-            borderRadius: '20px',
-            background: '#f8fafc'
+            width: '100%',
+            padding: '7px 14px 7px 38px',
+            fontSize: '0.85rem',
+            borderRadius: 'var(--radius-full)',
+            border: '1px solid var(--border-light)',
+            backgroundColor: 'var(--bg-subtle)',
+            outline: 'none',
+            color: 'var(--text-main)',
+            transition: 'all 0.16s ease'
+          }}
+          onFocus={(e) => {
+            e.target.style.backgroundColor = '#ffffff';
+            e.target.style.borderColor = 'var(--primary)';
+            e.target.style.boxShadow = '0 0 0 3px rgba(99, 102, 241, 0.1)';
+          }}
+          onBlur={(e) => {
+            e.target.style.backgroundColor = 'var(--bg-subtle)';
+            e.target.style.borderColor = 'var(--border-light)';
+            e.target.style.boxShadow = 'none';
           }}
         />
       </div>
 
-      {/* Action Items & Profile */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-        {/* Notifications Icon */}
+      {/* Notifications & Profile Chip */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        {/* Notifications Icon Button */}
         <div style={{ position: 'relative' }}>
           <button
             onClick={() => setShowNotifs(!showNotifs)}
+            title="Notifications"
             style={{
-              background: '#f1f5f9',
-              border: 'none',
+              backgroundColor: showNotifs ? 'var(--pastel-lavender-bg)' : 'var(--bg-subtle)',
+              border: '1px solid var(--border-light)',
               borderRadius: '50%',
-              width: '40px',
-              height: '40px',
+              width: '36px',
+              height: '36px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               cursor: 'pointer',
-              color: '#334155',
-              position: 'relative'
+              color: showNotifs ? 'var(--pastel-lavender-text)' : 'var(--text-main)',
+              position: 'relative',
+              transition: 'all 0.16s ease'
             }}
           >
-            <Bell size={20} />
+            <Bell size={17} />
             {unreadCount > 0 && (
-              <span style={{
-                position: 'absolute',
-                top: '2px',
-                right: '2px',
-                background: '#ef4444',
-                color: 'white',
-                fontSize: '0.65rem',
-                fontWeight: 'bold',
-                borderRadius: '10px',
-                padding: '2px 6px'
-              }}>
+              <span
+                style={{
+                  position: 'absolute',
+                  top: '-2px',
+                  right: '-2px',
+                  backgroundColor: 'var(--danger)',
+                  color: 'white',
+                  fontSize: '0.62rem',
+                  fontWeight: 800,
+                  borderRadius: '10px',
+                  padding: '1px 5px',
+                  border: '2px solid white'
+                }}
+              >
                 {unreadCount}
               </span>
             )}
@@ -116,61 +158,92 @@ export const Navbar = ({ onSearch, toggleSidebar }) => {
 
           {/* Notifications Dropdown */}
           {showNotifs && (
-            <div className="card" style={{
-              position: 'absolute',
-              right: 0,
-              top: '50px',
-              width: '340px',
-              maxHeight: '400px',
-              overflowY: 'auto',
-              zIndex: 200,
-              padding: '16px',
-              boxShadow: 'var(--shadow-lg)'
-            }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-                <h4 style={{ fontSize: '0.95rem', fontWeight: 700 }}>Notifications</h4>
-                <span style={{ fontSize: '0.75rem', color: '#64748b' }}>{notifications.length} total</span>
+            <div
+              className="card"
+              style={{
+                position: 'absolute',
+                right: 0,
+                top: '46px',
+                width: '320px',
+                maxHeight: '380px',
+                overflowY: 'auto',
+                zIndex: 200,
+                padding: '14px',
+                boxShadow: 'var(--shadow-pop)',
+                border: '1px solid var(--border-light)',
+                borderRadius: 'var(--radius-lg)'
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                <h4 style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-main)' }}>Notifications</h4>
+                <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{notifications.length} updates</span>
               </div>
+
               {notifications.length === 0 ? (
-                <p style={{ fontSize: '0.85rem', color: '#94a3b8', textAlign: 'center', padding: '12px' }}>
-                  No new notifications.
-                </p>
+                <div style={{ textAlign: 'center', padding: '16px', color: 'var(--text-light)', fontSize: '0.85rem' }}>
+                  No new notifications. You're all caught up! ✨
+                </div>
               ) : (
-                notifications.map(n => (
-                  <div
-                    key={n.id}
-                    onClick={() => markAllRead(n.id)}
-                    style={{
-                      padding: '10px',
-                      borderRadius: '8px',
-                      background: n.is_read ? '#f8fafc' : '#eff6ff',
-                      borderLeft: n.type === 'attendance_warning' ? '4px solid #ef4444' : '4px solid #4f46e5',
-                      marginBottom: '8px',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    <div style={{ fontWeight: 600, fontSize: '0.85rem', marginBottom: '2px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      {n.type === 'attendance_warning' ? <AlertTriangle size={14} color="#ef4444" /> : <BookOpen size={14} color="#4f46e5" />}
-                      {n.title}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  {notifications.map((n) => (
+                    <div
+                      key={n.id}
+                      onClick={() => markAllRead(n.id)}
+                      style={{
+                        padding: '10px',
+                        borderRadius: 'var(--radius-sm)',
+                        backgroundColor: n.is_read ? 'var(--bg-subtle)' : 'var(--pastel-blue-bg)',
+                        border: n.is_read ? '1px solid var(--border-light)' : '1px solid var(--pastel-blue-border)',
+                        cursor: 'pointer',
+                        transition: 'background-color 0.15s ease'
+                      }}
+                    >
+                      <div style={{ fontWeight: 600, fontSize: '0.82rem', marginBottom: '2px', display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-main)' }}>
+                        {n.type === 'attendance_warning' ? (
+                          <AlertTriangle size={13} color="var(--warning)" />
+                        ) : (
+                          <BookOpen size={13} color="var(--primary)" />
+                        )}
+                        <span>{n.title}</span>
+                      </div>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', lineHeight: 1.4 }}>
+                        {n.message}
+                      </div>
                     </div>
-                    <div style={{ fontSize: '0.78rem', color: '#475569' }}>{n.message}</div>
-                  </div>
-                ))
+                  ))}
+                </div>
               )}
             </div>
           )}
         </div>
 
-        {/* User Profile Badge & Logout */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+        {/* Profile Pill & Logout */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            backgroundColor: 'var(--bg-subtle)',
+            padding: '4px 8px 4px 4px',
+            borderRadius: 'var(--radius-full)',
+            border: '1px solid var(--border-light)'
+          }}
+        >
           <img
             src={user?.profile_pic || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150"}
             alt="Profile"
-            style={{ width: '38px', height: '38px', borderRadius: '50%', objectFit: 'cover', border: '2px solid var(--primary)' }}
+            style={{
+              width: '28px',
+              height: '28px',
+              borderRadius: '50%',
+              objectFit: 'cover',
+              border: '1.5px solid var(--primary-light)'
+            }}
           />
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
-            <span style={{ fontSize: '0.88rem', fontWeight: 600 }}>{user?.full_name}</span>
-            <span style={{ fontSize: '0.72rem', color: '#64748b' }}>{user?.reg_no || user?.email}</span>
+          <div className="desktop-only" style={{ display: 'flex', flexDirection: 'column' }}>
+            <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-main)', lineHeight: 1.2 }}>
+              {user?.full_name?.split(' ')[0] || 'User'}
+            </span>
           </div>
           <button
             onClick={logout}
@@ -178,13 +251,15 @@ export const Navbar = ({ onSearch, toggleSidebar }) => {
             style={{
               background: 'transparent',
               border: 'none',
-              color: '#94a3b8',
+              color: 'var(--text-muted)',
               cursor: 'pointer',
-              padding: '6px',
-              marginLeft: '6px'
+              display: 'flex',
+              alignItems: 'center',
+              padding: '2px 4px',
+              borderRadius: 'var(--radius-sm)'
             }}
           >
-            <LogOut size={18} />
+            <LogOut size={15} />
           </button>
         </div>
       </div>

@@ -1,10 +1,9 @@
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-// In React Native, you need the absolute URL to your backend.
-// Replace this with your computer's local IP address when testing on a physical device.
-// e.g., 'http://192.168.1.100:8000'
-const BACKEND_URL = 'http://10.0.2.2:8000'; // 10.0.2.2 is localhost for Android Emulator
+// Read from Expo environment variables. Create a .env file in the mobile directory to set this.
+// Example: EXPO_PUBLIC_API_URL=http://192.168.1.100:8000
+const BACKEND_URL = process.env.EXPO_PUBLIC_API_URL || 'http://10.0.2.2:8000'; // Default to Android emulator
 
 const api = axios.create({
   baseURL: `${BACKEND_URL}/api`,
@@ -33,7 +32,14 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response.data,
   (error) => {
-    const message = error.response?.data?.detail || 'Something went wrong. Please try again.';
+    let message = 'Something went wrong. Please try again.';
+    
+    if (error.message === 'Network Error') {
+      message = 'Network Error: Cannot reach the backend. Please check your connection or update your EXPO_PUBLIC_API_URL in .env';
+    } else if (error.response?.data?.detail) {
+      message = error.response.data.detail;
+    }
+    
     return Promise.reject(new Error(message));
   }
 );

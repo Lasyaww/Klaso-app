@@ -4,6 +4,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { SplashScreen } from './components/SplashScreen';
 import { Navbar } from './components/Navbar';
 import { Sidebar } from './components/Sidebar';
+import { BottomNav } from './components/BottomNav';
 
 import { Login } from './pages/Login';
 import { ForgotPassword } from './pages/ForgotPassword';
@@ -51,15 +52,28 @@ const DashboardSwitch = () => {
 
 const MainLayout = ({ children }) => {
   const { user } = useAuth();
+  const [isCollapsed, setIsCollapsed] = useState(false);
+
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', backgroundColor: 'var(--bg-canvas)' }}>
       <Navbar />
-      <div style={{ display: 'flex', flex: 1 }}>
-        <Sidebar />
-        <main style={{ flex: 1, padding: '28px', maxWidth: '1280px', margin: '0 auto', width: '100%' }}>
+      <div style={{ display: 'flex', flex: 1, position: 'relative' }}>
+        <Sidebar isCollapsed={isCollapsed} setIsCollapsed={setIsCollapsed} />
+        <main
+          style={{
+            flex: 1,
+            padding: '24px 20px 84px',
+            maxWidth: '1240px',
+            margin: '0 auto',
+            width: '100%',
+            transition: 'all 0.2s ease',
+            minWidth: 0
+          }}
+        >
           {children}
         </main>
       </div>
+      <BottomNav />
     </div>
   );
 };
@@ -139,7 +153,7 @@ export default function App() {
           <Route
             path="/timetable"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute allowedRoles={['student']}>
                 <MainLayout>
                   <TimetablePage />
                 </MainLayout>
@@ -150,7 +164,7 @@ export default function App() {
           <Route
             path="/ai-study-buddy"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute allowedRoles={['student']}>
                 <MainLayout>
                   <AIStudyBuddyPage />
                 </MainLayout>
@@ -161,7 +175,7 @@ export default function App() {
           <Route
             path="/notes"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute allowedRoles={['student', 'faculty']}>
                 <MainLayout>
                   <NotesPage />
                 </MainLayout>
@@ -172,7 +186,7 @@ export default function App() {
           <Route
             path="/quizzes"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute allowedRoles={['student']}>
                 <MainLayout>
                   <QuizzesPage />
                 </MainLayout>
@@ -231,3 +245,7 @@ export default function App() {
     </AuthProvider>
   );
 }
+
+
+
+

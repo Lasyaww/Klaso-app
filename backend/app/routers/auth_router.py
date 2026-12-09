@@ -50,8 +50,9 @@ def login(req: LoginRequest, db: Session = Depends(get_db)):
             detail=f"Account found, but role selection is invalid. Please select '{user.role.title()}' role."
         )
 
-    if req.role in ["student", "faculty"] and req.reg_no and user.reg_no:
-        if user.reg_no.upper().strip() != req.reg_no.upper().strip():
+    submitted_reg_no = req.reg_no or req.registration_number
+    if req.role in ["student", "faculty"] and submitted_reg_no and user.reg_no:
+        if user.reg_no.upper().strip() != submitted_reg_no.upper().strip():
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="The registration number / faculty ID does not match our campus records."
@@ -263,7 +264,7 @@ def reset_password(req: ForgotPasswordRequest, db: Session = Depends(get_db)):
     if not user:
         raise HTTPException(status_code=404, detail="No account found with this college email.")
 
-    if user.reg_no and user.reg_no.upper().strip() != reg_no:
+    if not user.reg_no or user.reg_no.upper().strip() != reg_no:
         raise HTTPException(status_code=400, detail="Registration number / faculty ID does not match our records.")
 
     user.password_hash = get_password_hash(req.new_password)
@@ -346,9 +347,11 @@ async def upload_profile_picture(
             detail="Please upload a clear, professional photo showing only your face. Try using a well-lit headshot with a simple background."
         )
 
-    os.makedirs("uploads/profiles", exist_ok=True)
+    backend_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    profiles_dir = os.path.join(backend_dir, "uploads", "profiles")
+    os.makedirs(profiles_dir, exist_ok=True)
     unique_filename = f"{uuid.uuid4().hex}{file_ext}"
-    file_path = os.path.join("uploads", "profiles", unique_filename)
+    file_path = os.path.join(profiles_dir, unique_filename)
 
     with open(file_path, "wb") as f:
         f.write(content)
