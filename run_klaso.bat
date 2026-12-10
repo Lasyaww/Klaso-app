@@ -17,6 +17,9 @@ start "Klaso Backend" cmd /k "cd /d %~dp0backend && run_backend.bat"
 start "Klaso Frontend" cmd /k "cd /d %~dp0frontend && run_frontend.bat"
 start "Klaso Mobile (Expo Go)" cmd /k "cd /d %~dp0mobile && npm start"
 
+timeout /t 4 /nobreak >nul
+start "" "http://localhost:5173"
+
 echo.
 echo Servers launched!
 echo Backend:  http://127.0.0.1:8000
