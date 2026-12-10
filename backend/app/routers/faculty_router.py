@@ -13,6 +13,10 @@ from app.database.models import (
 )
 from app.schemas.schemas import MarkAttendanceRequest, NoteCreate, RecordingCreate
 from app.auth.security import require_role
+from app.services.attendance_utils import (
+    compute_student_overall_attendance,
+    compute_student_subject_attendance,
+)
 from app.services.rag.rag_pipeline import ingest_document
 
 try:
@@ -79,14 +83,12 @@ def get_class_students(
 
     result = []
     for st in students:
-        # Calculate overall attendance % in this class
-        all_logs = db.query(Attendance).filter(
-            Attendance.student_id == st.id,
-            Attendance.class_session_id == class_id
-        ).all()
-        tot = len(all_logs)
-        att = len([l for l in all_logs if l.status in ["present", "late"]])
-        pct = round((att / tot * 100), 1) if tot > 0 else 0.0
+        # Calculate subject-level attendance % and overall % using shared attendance_utils
+        subj_metrics = compute_student_subject_attendance(db, st.id, session.subject_id)
+        overall_metrics = compute_student_overall_attendance(db, st.id)
+        tot = subj_metrics["total"]
+        att = subj_metrics["attended"]
+        pct = subj_metrics["percentage"]
 
         result.append({
             "student_id": st.id,
@@ -98,7 +100,10 @@ def get_class_students(
             "attendance_percentage": pct,
             "total_classes": tot,
             "attended_classes": att,
-            "is_low_attendance": (pct < 75.0 and tot > 0)
+            "overall_attendance_percentage": overall_metrics["percentage"],
+            "overall_attended": overall_metrics["attended"],
+            "overall_total_classes": overall_metrics["total"],
+            "is_low_attendance": subj_metrics["is_low"]
         })
 
     classroom = session.classroom
@@ -220,19 +225,22 @@ def get_low_attendance_alerts(
     session_ids = [s.id for s in sessions]
 
     alerts = []
+    seen_pairs = set()
     for session in sessions:
         enrollments = db.query(StudentEnrollment).filter(StudentEnrollment.class_session_id == session.id).all()
         for e in enrollments:
             st = e.student
-            logs = db.query(Attendance).filter(
-                Attendance.student_id == st.id,
-                Attendance.class_session_id == session.id
-            ).all()
-            tot = len(logs)
-            att = len([l for l in logs if l.status in ["present", "late"]])
-            pct = round((att / tot * 100), 1) if tot > 0 else 0.0
+            pair_key = (st.id, session.subject_id)
+            if pair_key in seen_pairs:
+                continue
+            seen_pairs.add(pair_key)
 
-            if pct < 75.0 and tot > 0:
+            metrics = compute_student_subject_attendance(db, st.id, session.subject_id)
+            tot = metrics["total"]
+            att = metrics["attended"]
+            pct = metrics["percentage"]
+
+            if metrics["is_low"]:
                 alerts.append({
                     "student_id": st.id,
                     "student_name": st.full_name,

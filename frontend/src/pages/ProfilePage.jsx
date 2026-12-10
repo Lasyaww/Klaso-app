@@ -1,13 +1,28 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { User, Mail, Phone, Building, Award, Shield, Save, KeyRound, Upload, X, Image as ImageIcon } from 'lucide-react';
+import { StudentAvatar } from '../components/StudentAvatar';
+import { User, Mail, Phone, Building, Award, Shield, Save, KeyRound, Upload, X, Image as ImageIcon, LogOut, BarChart3 } from 'lucide-react';
 import api from '../services/api';
 
 export const ProfilePage = () => {
-  const { user, setUser } = useAuth();
+  const { user, setUser, logout } = useAuth();
+  const navigate = useNavigate();
   const [fullName, setFullName] = useState(user?.full_name || '');
   const [phone, setPhone] = useState(user?.phone || '');
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    api.get('/auth/me')
+      .then((fresh) => {
+        if (fresh) {
+          setUser(fresh);
+          setFullName(fresh.full_name || '');
+          setPhone(fresh.phone || '');
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const DEFAULT_PROFILE_PIC = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150";
   
@@ -127,13 +142,14 @@ export const ProfilePage = () => {
       </div>
 
       <div className="card glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '20px', background: 'white' }}>
-        <div style={{ display: 'flex', gap: '24px', alignItems: 'center' }}>
-          <img
-            src={user?.profile_pic || DEFAULT_PROFILE_PIC}
-            alt="Profile"
-            style={{ width: '84px', height: '84px', borderRadius: '50%', objectFit: 'cover', border: '3px solid var(--primary-light)', boxShadow: '0 2px 10px rgba(99,102,241,0.15)' }}
+        <div style={{ display: 'flex', gap: '24px', alignItems: 'center', flexWrap: 'wrap' }}>
+          <StudentAvatar
+            name={user?.full_name || 'User'}
+            profilePic={user?.profile_pic}
+            studentId={user?.id || 0}
+            size={84}
           />
-          <div style={{ flex: 1 }}>
+          <div style={{ flex: 1, minWidth: '200px' }}>
             <span className="badge" style={{
               background: user?.role === 'admin' ? 'var(--pastel-rose-bg)' : user?.role === 'faculty' ? 'var(--pastel-peach-bg)' : 'var(--pastel-lavender-bg)',
               color: user?.role === 'admin' ? 'var(--pastel-rose-text)' : user?.role === 'faculty' ? 'var(--pastel-peach-text)' : 'var(--pastel-lavender-text)',
@@ -141,10 +157,21 @@ export const ProfilePage = () => {
               textTransform: 'uppercase',
               marginBottom: '6px'
             }}>
-              {user?.role} Account
+              {user?.role || 'User'} Account
             </span>
-            <h3 style={{ fontSize: '1.4rem', fontWeight: 800 }}>{user?.full_name}</h3>
-            <p style={{ color: '#64748b', fontSize: '0.9rem', marginBottom: '4px' }}>{user?.email}</p>
+            <h3 style={{ fontSize: '1.4rem', fontWeight: 800 }}>{user?.full_name?.trim() || 'Klaso User'}</h3>
+            <p style={{ color: '#64748b', fontSize: '0.9rem', marginBottom: '6px' }}>{user?.email || 'No email recorded'}</p>
+            {user?.role === 'student' && (
+              <span
+                className={`badge ${(user?.total_classes || 0) === 0 ? 'badge-neutral' : (user?.overall_attendance_percentage ?? 0) >= 75 ? 'badge-good' : 'badge-critical'}`}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+              >
+                <BarChart3 size={13} />
+                {(user?.total_classes || 0) === 0
+                  ? 'Overall Attendance: No classes yet (0%)'
+                  : `Overall Attendance: ${user?.overall_attendance_percentage ?? 0}% (${user?.attended_classes ?? 0}/${user?.total_classes ?? 0} classes)`}
+              </span>
+            )}
           </div>
           <div>
             {!user?.profile_picture_update_used ? (
@@ -253,28 +280,60 @@ export const ProfilePage = () => {
         <div className="responsive-two-col">
           <div className="form-group">
             <label>College Email</label>
-            <input type="email" className="form-control" value={user?.email || ''} disabled style={{ background: '#f1f5f9' }} />
+            <input type="email" className="form-control" value={user?.email || 'Not provided'} disabled style={{ background: '#f1f5f9' }} />
           </div>
           <div className="form-group">
-            <label>{user?.role === 'faculty' ? 'Faculty ID' : 'Registration Number'}</label>
-            <input type="text" className="form-control" value={user?.reg_no || ''} disabled style={{ background: '#f1f5f9' }} />
+            <label>{user?.role === 'faculty' ? 'Faculty ID' : user?.role === 'admin' ? 'Admin ID' : 'Roll / Registration Number'}</label>
+            <input type="text" className="form-control" value={user?.reg_no || 'Not assigned'} disabled style={{ background: '#f1f5f9' }} />
           </div>
         </div>
 
         <div className="responsive-two-col">
           <div className="form-group">
             <label>Department</label>
-            <input type="text" className="form-control" value={user?.department || 'Computer Science'} disabled style={{ background: '#f1f5f9' }} />
+            <input type="text" className="form-control" value={user?.department || 'Not specified'} disabled style={{ background: '#f1f5f9' }} />
           </div>
           <div className="form-group">
-            <label>Phone Number</label>
-            <input type="tel" className="form-control" value={phone} onChange={(e) => setPhone(e.target.value)} required />
+            <label>{user?.role === 'student' ? 'Class (Year & Section)' : 'Designation'}</label>
+            <input
+              type="text"
+              className="form-control"
+              value={
+                user?.role === 'student'
+                  ? ([user?.year, user?.section].filter(Boolean).join(' • ') || 'Not assigned')
+                  : (user?.designation || 'Not specified')
+              }
+              disabled
+              style={{ background: '#f1f5f9' }}
+            />
           </div>
         </div>
 
-        <button type="submit" className="btn btn-primary" disabled={saving} style={{ alignSelf: 'flex-start', marginTop: '8px' }}>
-          <Save size={18} /> {saving ? 'Saving...' : 'Save Profile Updates'}
-        </button>
+        <div className="form-group">
+          <label>Phone Number</label>
+          <input type="tel" className="form-control" value={phone} placeholder="Not provided" onChange={(e) => setPhone(e.target.value)} />
+        </div>
+
+        <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap', marginTop: '8px' }}>
+          <button type="submit" className="btn btn-primary" disabled={saving}>
+            <Save size={18} /> {saving ? 'Saving...' : 'Save Profile Updates'}
+          </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              logout();
+              navigate('/login');
+            }}
+            style={{
+              backgroundColor: 'var(--pastel-rose-bg)',
+              color: 'var(--pastel-rose-text)',
+              border: '1px solid var(--pastel-rose-border)'
+            }}
+          >
+            <LogOut size={17} /> Log Out
+          </button>
+        </div>
       </form>
 
       <form onSubmit={handleChangePassword} className="card" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>

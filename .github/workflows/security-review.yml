@@ -1,0 +1,126 @@
+name: Universal Backend Security Assessment
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  pull_request:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: "Optional live API URL for detection-only DAST probes"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  security-review:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11 for Universal Scanner & Reports
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Report Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install requests openpyxl
+
+      - name: Detect Backend Technology Stack
+        id: detect
+        run: |
+          STACK="unknown"
+          if ls requirements.txt backend/requirements.txt pyproject.toml 2>/dev/null | grep -q .; then
+            STACK="python"
+          elif ls package.json backend/package.json 2>/dev/null | grep -q .; then
+            STACK="node"
+          elif ls pom.xml build.gradle backend/pom.xml backend/build.gradle 2>/dev/null | grep -q .; then
+            STACK="java"
+          elif ls go.mod backend/go.mod 2>/dev/null | grep -q .; then
+            STACK="go"
+          elif ls Gemfile backend/Gemfile 2>/dev/null | grep -q .; then
+            STACK="ruby"
+          elif ls composer.json backend/composer.json 2>/dev/null | grep -q .; then
+            STACK="php"
+          fi
+          echo "stack=$STACK" >> "$GITHUB_OUTPUT"
+          echo "Detected backend technology: $STACK"
+
+      - name: Install Python Backend Requirements for Dependency Scan (if Python)
+        if: steps.detect.outputs.stack == 'python'
+        continue-on-error: true
+        run: |
+          if [ -f backend/requirements.txt ]; then pip install -r backend/requirements.txt; fi
+          pip install pip-audit
+
+      - name: Run Semgrep SAST Scan
+        continue-on-error: true
+        run: |
+          pip install semgrep
+          mkdir -p "Vulnerability Test Results"
+          semgrep --config auto --json -o "Vulnerability Test Results/semgrep.json" . || true
+
+      - name: Run Gitleaks Secret Scan
+        uses: gitleaks/gitleaks-action@v2
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Run Trivy Filesystem Vulnerability Scan
+        uses: aquasecurity/trivy-action@0.28.0
+        continue-on-error: true
+        with:
+          scan-type: "fs"
+          scan-ref: "."
+          format: "json"
+          output: "Vulnerability Test Results/trivy.json"
+
+      - name: Run Universal Security Scanner, DAST Probes & Report Generator
+        id: scan
+        continue-on-error: true
+        env:
+          DAST_API_URL: ${{ github.event.inputs.api_base_url || vars.DAST_API_URL || '' }}
+        run: |
+          python security-audit/scanner.py \
+            --repo-root . \
+            --api-url "$DAST_API_URL" \
+            --out-dir "Vulnerability Test Results" \
+            --fail-on-critical
+          echo "exit_code=$?" >> "$GITHUB_OUTPUT"
+
+      - name: Publish GitHub Action Job Summary
+        if: always()
+        run: |
+          if [ -f "Vulnerability Test Results/executive-summary.md" ]; then
+            cat "Vulnerability Test Results/executive-summary.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ -f "Vulnerability Test Results/dependency-report.md" ]; then
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            cat "Vulnerability Test Results/dependency-report.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload Security Assessment Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-assessment-reports
+          path: |
+            Vulnerability Test Results/security-review.md
+            Vulnerability Test Results/executive-summary.md
+            Vulnerability Test Results/dependency-report.md
+            Vulnerability Test Results/endpoint-inventory.xlsx
+            Vulnerability Test Results/findings.xlsx
+            Vulnerability Test Results/*.json
+
+      - name: Fail Pipeline Only on Critical Vulnerabilities
+        if: steps.scan.outputs.exit_code != '0'
+        run: |
+          echo "Critical vulnerability findings detected! Review executive-summary.md and security-review.md."
+          exit 1

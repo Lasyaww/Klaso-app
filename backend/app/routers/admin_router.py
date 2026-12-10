@@ -9,6 +9,7 @@ from app.database.models import (
 )
 from app.schemas.schemas import RosterCreate, UserCreateAdmin
 from app.auth.security import require_role, get_password_hash
+from app.services.attendance_utils import summarize_attendance_logs
 
 router = APIRouter(prefix="/api/admin", tags=["Admin Control Panel"])
 
@@ -23,24 +24,25 @@ def get_admin_dashboard_stats(
     total_classes = db.query(ClassSession).count()
 
     all_attendance = db.query(Attendance).all()
-    tot_logs = len(all_attendance)
-    tot_present = len([a for a in all_attendance if a.status in ["present", "late"]])
-    system_attendance_pct = round((tot_present / tot_logs * 100), 1) if tot_logs > 0 else 85.0
+    system_metrics = summarize_attendance_logs(all_attendance)
+    tot_logs = system_metrics["total"]
+    system_attendance_pct = system_metrics["percentage"]
+
+    logs_by_student = {}
+    for rec in all_attendance:
+        logs_by_student.setdefault(rec.student_id, []).append(rec)
 
     students = db.query(User).filter(User.role == "student").all()
-    low_count = 0
-    for st in students:
-        st_logs = [a for a in all_attendance if a.student_id == st.id]
-        if st_logs:
-            st_att = len([a for a in st_logs if a.status in ["present", "late"]])
-            if (st_att / len(st_logs) * 100) < 75.0:
-                low_count += 1
+    low_count = sum(
+        1 for st in students if summarize_attendance_logs(logs_by_student.get(st.id, []))["is_low"]
+    )
 
     return {
         "total_students": total_students,
         "total_faculty": total_faculty,
         "total_subjects": total_subjects,
         "total_classes": total_classes,
+        "total_attendance_records": tot_logs,
         "overall_attendance_pct": system_attendance_pct,
         "low_attendance_students": low_count
     }
@@ -191,19 +193,38 @@ def get_all_users(
         query = query.filter(User.role == role)
     users = query.order_by(User.id.desc()).all()
 
-    return [{
-        "id": u.id,
-        "email": u.email,
-        "role": u.role,
-        "full_name": u.full_name,
-        "reg_no": u.reg_no,
-        "department": u.department,
-        "year": u.year,
-        "section": u.section,
-        "designation": u.designation,
-        "is_active": u.is_active,
-        "created_at": u.created_at
-    } for u in users]
+    all_attendance = db.query(Attendance).all()
+    logs_by_student = {}
+    for rec in all_attendance:
+        logs_by_student.setdefault(rec.student_id, []).append(rec)
+
+    result = []
+    for u in users:
+        item = {
+            "id": u.id,
+            "email": u.email,
+            "role": u.role,
+            "full_name": u.full_name,
+            "reg_no": u.reg_no,
+            "department": u.department,
+            "year": u.year,
+            "section": u.section,
+            "designation": u.designation,
+            "is_active": u.is_active,
+            "created_at": u.created_at,
+        }
+        if u.role == "student":
+            metrics = summarize_attendance_logs(logs_by_student.get(u.id, []))
+            item.update({
+                "overall_attendance_percentage": metrics["percentage"],
+                "attended_classes": metrics["attended"],
+                "total_classes": metrics["total"],
+                "attendance_status": metrics["status"],
+                "is_low_attendance": metrics["is_low"],
+            })
+        result.append(item)
+
+    return result
 
 
 @router.post("/users")

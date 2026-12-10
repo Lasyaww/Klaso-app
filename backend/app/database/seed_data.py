@@ -140,21 +140,18 @@ def init_db_and_seed():
             db.add(StudentEnrollment(student_id=student_rahul.id, class_session_id=sess.id))
         db.commit()
 
-        # 8. Attendance Records for All Students in Semester 5 (Critical in Everything)
+        # 8. Attendance Records for Initial Seeded Students in Semester 5 (varied real patterns)
         today = datetime.now()
-        for student in [student_lasya, student_rahul]:
+        sem5_sessions = [sess_ds, sess_dbms, sess_os, sess_cn, sess_ai, sess_se]
+        for s_idx, sess in enumerate(sem5_sessions):
+            fac_id = sess.faculty_id
             for i in range(10):
-                date_str = (today - timedelta(days=15-i)).strftime("%Y-%m-%d")
-
-                # Make all subjects critical (60% attendance)
-                status = "absent" if i in [2, 4, 6, 8] else "present"
-                
-                db.add(Attendance(student_id=student.id, class_session_id=sess_ds.id, date=date_str, status=status, marked_by=dr_kumar.id))
-                db.add(Attendance(student_id=student.id, class_session_id=sess_dbms.id, date=date_str, status=status, marked_by=prof_priya.id))
-                db.add(Attendance(student_id=student.id, class_session_id=sess_os.id, date=date_str, status=status, marked_by=dr_kumar.id))
-                db.add(Attendance(student_id=student.id, class_session_id=sess_cn.id, date=date_str, status=status, marked_by=prof_priya.id))
-                db.add(Attendance(student_id=student.id, class_session_id=sess_ai.id, date=date_str, status=status, marked_by=dr_kumar.id))
-                db.add(Attendance(student_id=student.id, class_session_id=sess_se.id, date=date_str, status=status, marked_by=prof_priya.id))
+                date_str = (today - timedelta(days=15 - i)).strftime("%Y-%m-%d")
+                # Lasya ~60% (4 absences across 10 classes), Rahul ~90% (1 absence per subject)
+                lasya_status = "absent" if i in [(2 + s_idx) % 10, (4 + s_idx) % 10, (6 + s_idx) % 10, (8 + s_idx) % 10] else "present"
+                rahul_status = "absent" if i == (s_idx % 10) else "present"
+                db.add(Attendance(student_id=student_lasya.id, class_session_id=sess.id, date=date_str, status=lasya_status, marked_by=fac_id))
+                db.add(Attendance(student_id=student_rahul.id, class_session_id=sess.id, date=date_str, status=rahul_status, marked_by=fac_id))
 
         db.commit()
 
@@ -189,9 +186,9 @@ def init_db_and_seed():
         db.add_all([rec1, rec2])
         db.commit()
 
-        # 11. Initial Notifications
-        for student in [student_lasya, student_rahul]:
-            db.add(Notification(user_id=student.id, title="🚨 Critical Attendance Warning", message="Your attendance across all subjects is critically low (60%). Please improve your attendance immediately.", type="attendance_warning"))
+        # 11. Initial Notifications (based on actual seeded attendance pattern)
+        db.add(Notification(user_id=student_lasya.id, title="🚨 Critical Attendance Warning", message="Your attendance across your enrolled subjects is below 75% (60.0%). Please catch up via Missed Class Recovery.", type="attendance_warning"))
+        db.add(Notification(user_id=student_rahul.id, title="Welcome to Klaso ✨", message="Your attendance is currently in good standing (90.0%). Keep it up!", type="info"))
         db.commit()
 
         print("Klaso database successfully seeded with 8 Semesters & 48 Subjects!")

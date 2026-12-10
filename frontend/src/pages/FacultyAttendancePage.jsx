@@ -126,7 +126,7 @@ export const FacultyAttendancePage = () => {
     const present = students.filter((s) => s.current_status === 'present').length;
     const absent = students.filter((s) => s.current_status === 'absent').length;
     const marked = present + absent;
-    const presentRate = total > 0 ? Math.round((present / total) * 100) : 0;
+    const presentRate = total > 0 ? Math.round((present / total) * 1000) / 10 : 0;
     const lowCount = students.filter((s) => s.is_low_attendance).length;
 
     return { total, present, absent, marked, presentRate, lowCount };

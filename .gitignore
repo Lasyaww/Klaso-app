@@ -18,6 +18,9 @@ __pycache__/
 
 # Databases & local storage
 *.db
+*.db-wal
+*.db-shm
+*.db-journal
 *.sqlite
 *.sqlite3
 backend/uploads/*

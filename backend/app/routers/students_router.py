@@ -9,6 +9,11 @@ from app.database.models import (
     MissedClassRecord, Note
 )
 from app.auth.security import require_role
+from app.services.attendance_utils import (
+    calculate_percentage,
+    get_attendance_status,
+    summarize_attendance_logs,
+)
 
 router = APIRouter(prefix="/api/students", tags=["Student Features"])
 
@@ -50,6 +55,7 @@ def get_student_attendance(
     total_all_classes = 0
     total_all_attended = 0
     missed_records = []
+    created_missed_record = False
 
     for subj in subjects:
         sessions_for_subj = db.query(ClassSession).filter(ClassSession.subject_id == subj.id).all()
@@ -81,20 +87,15 @@ def get_student_attendance(
 
         fac_name = session.faculty.full_name if session and session.faculty else "Faculty"
 
-        total = len(records)
-        attended = len([r for r in records if r.status in ["present", "late"]])
-        missed = len([r for r in records if r.status == "absent"])
-        percentage = round((attended / total * 100), 1) if total > 0 else 0.0
+        metrics = summarize_attendance_logs(records)
+        total = metrics["total"]
+        attended = metrics["attended"]
+        missed = metrics["missed"]
+        percentage = metrics["percentage"]
+        status = metrics["status"]
 
         total_all_classes += total
         total_all_attended += attended
-
-        if percentage >= 75.0:
-            status = "Good"
-        elif percentage >= 65.0:
-            status = "Warning"
-        else:
-            status = "Critical"
 
         subjects_summary.append({
             "subject_id": subj.id,
@@ -139,6 +140,7 @@ def get_student_attendance(
                     )
                     db.add(m_rec)
                     db.flush()
+                    created_missed_record = True
 
                 missed_records.append({
                     "id": m_rec.id,
@@ -165,21 +167,14 @@ def get_student_attendance(
                     "quiz_score": m_rec.quiz_score
                 })
 
-    db.commit()
+    if created_missed_record:
+        db.commit()
             
     # Sort missed records by date descending
     missed_records.sort(key=lambda x: x["date"], reverse=True)
 
-    overall_percentage = round((total_all_attended / total_all_classes * 100), 1) if total_all_classes > 0 else 0.0
-    
-    if total_all_classes == 0:
-        overall_status = "No Data"
-    elif overall_percentage >= 75.0:
-        overall_status = "Good"
-    elif overall_percentage >= 65.0:
-        overall_status = "Warning"
-    else:
-        overall_status = "Critical"
+    overall_percentage = calculate_percentage(total_all_attended, total_all_classes)
+    overall_status = get_attendance_status(overall_percentage, total_all_classes)
 
     low_subjects = [s for s in subjects_summary if s["percentage"] < 75.0 and s["total_classes"] > 0]
 

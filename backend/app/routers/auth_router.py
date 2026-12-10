@@ -15,10 +15,39 @@ from app.schemas.schemas import (
 from app.auth.security import (
     verify_password, get_password_hash, create_access_token, get_current_user
 )
+from app.services.attendance_utils import compute_student_overall_attendance
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
 
 DEFAULT_PROFILE_PIC = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150"
+
+
+def build_user_payload(db: Session, user: User) -> dict:
+    """Serialize real database user attributes and student attendance summary cleanly."""
+    payload = {
+        "id": user.id,
+        "email": user.email,
+        "full_name": user.full_name,
+        "role": user.role,
+        "reg_no": user.reg_no,
+        "phone": user.phone,
+        "department": user.department,
+        "year": user.year,
+        "section": user.section,
+        "designation": user.designation,
+        "profile_pic": user.profile_pic,
+        "profile_picture_update_used": user.profile_picture_update_used,
+    }
+    if user.role == "student":
+        metrics = compute_student_overall_attendance(db, user.id)
+        payload.update({
+            "overall_attendance_percentage": metrics["percentage"],
+            "attended_classes": metrics["attended"],
+            "total_classes": metrics["total"],
+            "attendance_status": metrics["status"],
+            "is_low_attendance": metrics["is_low"],
+        })
+    return payload
 
 def is_domain_authorized(email: str, db: Session) -> bool:
     if "@" not in email:
@@ -71,21 +100,7 @@ def login(req: LoginRequest, db: Session = Depends(get_db)):
         )
 
     access_token = create_access_token(data={"sub": user.email, "role": user.role, "user_id": user.id})
-
-    user_dict = {
-        "id": user.id,
-        "email": user.email,
-        "full_name": user.full_name,
-        "role": user.role,
-        "reg_no": user.reg_no,
-        "department": user.department,
-        "year": user.year,
-        "section": user.section,
-        "designation": user.designation,
-        "profile_pic": user.profile_pic
-    }
-
-    return {"access_token": access_token, "token_type": "bearer", "user": user_dict}
+    return {"access_token": access_token, "token_type": "bearer", "user": build_user_payload(db, user)}
 
 
 @router.post("/student-signup", response_model=Token)
@@ -174,18 +189,7 @@ def student_signup(req: StudentSignupRequest, db: Session = Depends(get_db)):
     db.commit()
 
     access_token = create_access_token(data={"sub": student.email, "role": "student", "user_id": student.id})
-    user_dict = {
-        "id": student.id,
-        "email": student.email,
-        "full_name": student.full_name,
-        "role": student.role,
-        "reg_no": student.reg_no,
-        "department": student.department,
-        "year": student.year,
-        "section": student.section,
-        "profile_pic": student.profile_pic
-    }
-    return {"access_token": access_token, "token_type": "bearer", "user": user_dict}
+    return {"access_token": access_token, "token_type": "bearer", "user": build_user_payload(db, student)}
 
 
 @router.post("/faculty-signup", response_model=Token)
@@ -242,17 +246,7 @@ def faculty_signup(req: FacultySignupRequest, db: Session = Depends(get_db)):
     db.commit()
 
     access_token = create_access_token(data={"sub": faculty.email, "role": "faculty", "user_id": faculty.id})
-    user_dict = {
-        "id": faculty.id,
-        "email": faculty.email,
-        "full_name": faculty.full_name,
-        "role": faculty.role,
-        "reg_no": faculty.reg_no,
-        "department": faculty.department,
-        "designation": faculty.designation,
-        "profile_pic": faculty.profile_pic
-    }
-    return {"access_token": access_token, "token_type": "bearer", "user": user_dict}
+    return {"access_token": access_token, "token_type": "bearer", "user": build_user_payload(db, faculty)}
 
 
 @router.post("/forgot-password")
@@ -292,21 +286,11 @@ def change_password(
 
 
 @router.get("/me")
-def get_me(current_user: User = Depends(get_current_user)):
-    return {
-        "id": current_user.id,
-        "email": current_user.email,
-        "full_name": current_user.full_name,
-        "role": current_user.role,
-        "reg_no": current_user.reg_no,
-        "phone": current_user.phone,
-        "department": current_user.department,
-        "year": current_user.year,
-        "section": current_user.section,
-        "designation": current_user.designation,
-        "profile_pic": current_user.profile_pic,
-        "profile_picture_update_used": current_user.profile_picture_update_used
-    }
+def get_me(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    return build_user_payload(db, current_user)
 
 
 @router.post("/profile/upload-picture")

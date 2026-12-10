@@ -21,7 +21,6 @@ Usage (from `backend/`):
 
 import argparse
 import os
-import random
 import sys
 from datetime import datetime, timedelta
 
@@ -69,7 +68,6 @@ def seed_realistic_data(db_path: str, reset: bool = False) -> None:
 
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
-    rng = random.Random(42)
 
     try:
         # 1. Authorized Domain
@@ -331,10 +329,10 @@ def seed_realistic_data(db_path: str, reset: bool = False) -> None:
         attendance_inserted = 0
         missed_inserted = 0
 
-        for date_str in class_dates:
-            for sess, subj, fac, topic in sessions:
+        for day_idx, date_str in enumerate(class_dates):
+            for subj_idx, (sess, subj, fac, topic) in enumerate(sessions):
                 time_str = f"{sess.start_time} – {sess.end_time}"
-                for stu in student_users:
+                for stu_idx, stu in enumerate(student_users):
                     existing_att = db.query(Attendance).filter(
                         Attendance.student_id == stu.id,
                         Attendance.class_session_id == sess.id,
@@ -343,14 +341,27 @@ def seed_realistic_data(db_path: str, reset: bool = False) -> None:
                     if existing_att:
                         continue
 
-                    prob = student_rates[stu.id]
-                    roll = rng.random()
-                    if roll < prob * 0.90:
-                        att_status = "present"
-                    elif roll < prob:
+                    # Deterministic per-(student, subject) attendance schedule generating varied real logs
+                    # without random() calls: some students ~90%+, some ~75-85%, some <75%.
+                    target_present = round(student_rates[stu.id] * len(class_dates))
+                    # Slight deterministic per-subject variation (-1, 0, +1) keeping average near target
+                    subj_delta = ((stu_idx + subj_idx) % 3) - 1
+                    present_count = max(1, min(len(class_dates), target_present + subj_delta))
+                    absent_count = len(class_dates) - present_count
+
+                    # Spread absent_count days evenly across the 30-day schedule using phase shift
+                    is_absent = False
+                    if absent_count > 0:
+                        phase = (stu_idx * 3 + subj_idx * 5) % len(class_dates)
+                        shifted = (day_idx + phase) % len(class_dates)
+                        is_absent = ((shifted * absent_count) // len(class_dates)) != (((shifted + 1) * absent_count) // len(class_dates))
+
+                    if is_absent:
+                        att_status = "absent"
+                    elif day_idx % 11 == (stu_idx + subj_idx) % 11 and absent_count > 1:
                         att_status = "late"
                     else:
-                        att_status = "absent"
+                        att_status = "present"
 
                     att_rec = Attendance(
                         student_id=stu.id,

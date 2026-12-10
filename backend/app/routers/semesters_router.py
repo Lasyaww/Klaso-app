@@ -8,6 +8,10 @@ from app.database.models import (
     User, Subject, ClassSession, StudentEnrollment, Attendance, Note, LectureRecording, Classroom, Building, Quiz
 )
 from app.auth.security import require_role, get_current_user
+from app.services.attendance_utils import (
+    calculate_percentage,
+    compute_student_subject_attendance,
+)
 
 router = APIRouter(prefix="/api/students", tags=["Semester & Subjects Management"])
 
@@ -38,29 +42,23 @@ def get_student_semesters(
     tot_classes = 0
 
     for subj in sem_subjects:
-        sessions = db.query(ClassSession).filter(ClassSession.subject_id == subj.id).all()
-        sess_ids = [s.id for s in sessions]
-        
-        logs = db.query(Attendance).filter(
-            Attendance.student_id == student_id,
-            Attendance.class_session_id.in_(sess_ids)
-        ).all() if sess_ids else []
-
-        tot = len(logs)
-        att = len([l for l in logs if l.status in ["present", "late"]])
-        pct = round((att / tot * 100), 1) if tot > 0 else 100.0
+        metrics = compute_student_subject_attendance(db, student_id, subj.id)
+        tot = metrics["total"]
+        att = metrics["attended"]
+        pct = metrics["percentage"]
 
         tot_classes += tot
         tot_attended += att
 
-        if pct >= 75.0:
-            good_cnt += 1
-        elif pct >= 65.0:
-            low_cnt += 1
-        else:
-            crit_cnt += 1
+        if tot > 0:
+            if pct >= 75.0:
+                good_cnt += 1
+            elif pct >= 65.0:
+                low_cnt += 1
+            else:
+                crit_cnt += 1
 
-    overall_sem_pct = round((tot_attended / tot_classes * 100), 1) if tot_classes > 0 else 78.0
+    overall_sem_pct = calculate_percentage(tot_attended, tot_classes)
 
     # Build 8 Semesters List
     semesters = []
@@ -119,25 +117,13 @@ def get_semester_subjects(
         classroom = session.classroom if session else None
         building = classroom.building if classroom else None
 
-        # Attendance calculation
-        sessions = db.query(ClassSession).filter(ClassSession.subject_id == subj.id).all()
-        sess_ids = [s.id for s in sessions]
-        logs = db.query(Attendance).filter(
-            Attendance.student_id == student_id,
-            Attendance.class_session_id.in_(sess_ids)
-        ).all() if sess_ids else []
-
-        tot = len(logs)
-        att = len([l for l in logs if l.status in ["present", "late"]])
-        missed = len([l for l in logs if l.status == "absent"])
-        pct = round((att / tot * 100), 1) if tot > 0 else 80.0
-
-        if pct >= 75.0:
-            att_status = "Good"
-        elif pct >= 65.0:
-            att_status = "Warning"
-        else:
-            att_status = "Critical"
+        # Attendance calculation from real DB logs
+        metrics = compute_student_subject_attendance(db, student_id, subj.id)
+        tot = metrics["total"]
+        att = metrics["attended"]
+        missed = metrics["missed"]
+        pct = metrics["percentage"]
+        att_status = metrics["status"]
 
         notes_count = db.query(Note).filter(Note.subject_id == subj.id).count()
         lectures_count = db.query(LectureRecording).filter(LectureRecording.subject_id == subj.id).count()
@@ -171,11 +157,11 @@ def get_semester_subjects(
         # Apply status filter
         if filter_type:
             ft = filter_type.lower()
-            if ft == "good" and pct < 75.0:
+            if ft == "good" and (tot == 0 or pct < 75.0):
                 continue
-            elif ft == "low" and (pct < 65.0 or pct >= 75.0):
+            elif ft == "low" and (tot == 0 or pct < 65.0 or pct >= 75.0):
                 continue
-            elif ft == "critical" and pct >= 65.0:
+            elif ft == "critical" and (tot == 0 or pct >= 65.0):
                 continue
             elif ft == "notes" and notes_count == 0:
                 continue
@@ -207,25 +193,13 @@ def get_subject_detail(
     classroom = session.classroom if session else None
     building = classroom.building if classroom else None
 
-    # Attendance logs
-    sessions = db.query(ClassSession).filter(ClassSession.subject_id == subj.id).all()
-    sess_ids = [s.id for s in sessions]
-    logs = db.query(Attendance).filter(
-        Attendance.student_id == student_id,
-        Attendance.class_session_id.in_(sess_ids)
-    ).all() if sess_ids else []
-
-    tot = len(logs)
-    att = len([l for l in logs if l.status in ["present", "late"]])
-    missed = len([l for l in logs if l.status == "absent"])
-    pct = round((att / tot * 100), 1) if tot > 0 else 82.0
-
-    if pct >= 75.0:
-        att_status = "Good"
-    elif pct >= 65.0:
-        att_status = "Warning"
-    else:
-        att_status = "Critical"
+    # Attendance logs from real DB records
+    metrics = compute_student_subject_attendance(db, student_id, subj.id)
+    tot = metrics["total"]
+    att = metrics["attended"]
+    missed = metrics["missed"]
+    pct = metrics["percentage"]
+    att_status = metrics["status"]
 
     return {
         "subject_id": subj.id,

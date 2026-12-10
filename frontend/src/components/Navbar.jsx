@@ -1,14 +1,20 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Logo } from './Logo';
-import { Bell, Search, LogOut, User, AlertTriangle, BookOpen, Check } from 'lucide-react';
+import { StudentAvatar } from './StudentAvatar';
+import { Bell, Search, LogOut, User, AlertTriangle, BookOpen, Mail, Hash, Building2, ChevronDown, BarChart3 } from 'lucide-react';
 import api from '../services/api';
 
 export const Navbar = ({ onSearch }) => {
-  const { user, logout } = useAuth();
+  const { user, setUser, logout } = useAuth();
+  const navigate = useNavigate();
   const [notifications, setNotifications] = useState([]);
   const [showNotifs, setShowNotifs] = useState(false);
+  const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const profileRef = useRef(null);
+  const notifRef = useRef(null);
 
   useEffect(() => {
     if (user) {
@@ -16,7 +22,52 @@ export const Navbar = ({ onSearch }) => {
         .then((res) => setNotifications(res || []))
         .catch(() => {});
     }
-  }, [user]);
+  }, [user?.id]);
+
+  useEffect(() => {
+    const handleOutsideClick = (e) => {
+      if (profileRef.current && !profileRef.current.contains(e.target)) {
+        setShowProfileMenu(false);
+      }
+      if (notifRef.current && !notifRef.current.contains(e.target)) {
+        setShowNotifs(false);
+      }
+    };
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') {
+        setShowProfileMenu(false);
+        setShowNotifs(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, []);
+
+  const toggleProfileMenu = () => {
+    const nextOpen = !showProfileMenu;
+    setShowProfileMenu(nextOpen);
+    setShowNotifs(false);
+    if (nextOpen) {
+      api.get('/auth/me')
+        .then((fresh) => {
+          if (fresh) {
+            setUser(fresh);
+            localStorage.setItem('klaso_user', JSON.stringify(fresh));
+          }
+        })
+        .catch(() => {});
+    }
+  };
+
+  const handleLogout = () => {
+    setShowProfileMenu(false);
+    logout();
+    navigate('/login');
+  };
 
   const handleSearchChange = (e) => {
     setSearchQuery(e.target.value);
@@ -116,9 +167,12 @@ export const Navbar = ({ onSearch }) => {
       {/* Notifications & Profile Chip */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
         {/* Notifications Icon Button */}
-        <div style={{ position: 'relative' }}>
+        <div style={{ position: 'relative' }} ref={notifRef}>
           <button
-            onClick={() => setShowNotifs(!showNotifs)}
+            onClick={() => {
+              setShowNotifs(!showNotifs);
+              setShowProfileMenu(false);
+            }}
             title="Notifications"
             style={{
               backgroundColor: showNotifs ? 'var(--pastel-lavender-bg)' : 'var(--bg-subtle)',
@@ -217,50 +271,195 @@ export const Navbar = ({ onSearch }) => {
           )}
         </div>
 
-        {/* Profile Pill & Logout */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            backgroundColor: 'var(--bg-subtle)',
-            padding: '4px 8px 4px 4px',
-            borderRadius: 'var(--radius-full)',
-            border: '1px solid var(--border-light)'
-          }}
-        >
-          <img
-            src={user?.profile_pic || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150"}
-            alt="Profile"
-            style={{
-              width: '28px',
-              height: '28px',
-              borderRadius: '50%',
-              objectFit: 'cover',
-              border: '1.5px solid var(--primary-light)'
-            }}
-          />
-          <div className="desktop-only" style={{ display: 'flex', flexDirection: 'column' }}>
-            <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-main)', lineHeight: 1.2 }}>
-              {user?.full_name?.split(' ')[0] || 'User'}
-            </span>
-          </div>
+        {/* Profile Icon Trigger & Dropdown Menu */}
+        <div style={{ position: 'relative' }} ref={profileRef}>
           <button
-            onClick={logout}
-            title="Log Out"
+            type="button"
+            onClick={toggleProfileMenu}
+            aria-label="Open profile menu"
+            aria-expanded={showProfileMenu}
             style={{
-              background: 'transparent',
-              border: 'none',
-              color: 'var(--text-muted)',
-              cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
-              padding: '2px 4px',
-              borderRadius: 'var(--radius-sm)'
+              gap: '8px',
+              backgroundColor: showProfileMenu ? 'var(--pastel-lavender-bg)' : 'var(--bg-subtle)',
+              padding: '4px 10px 4px 4px',
+              borderRadius: 'var(--radius-full)',
+              border: `1px solid ${showProfileMenu ? 'var(--pastel-lavender-border)' : 'var(--border-light)'}`,
+              cursor: 'pointer',
+              transition: 'all 0.16s ease'
             }}
           >
-            <LogOut size={15} />
+            <StudentAvatar
+              name={user?.full_name || 'User'}
+              profilePic={user?.profile_pic}
+              studentId={user?.id || 0}
+              size={30}
+            />
+            <div className="desktop-only" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
+              <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-main)', lineHeight: 1.2 }}>
+                {(user?.full_name || '').trim().split(' ')[0] || 'User'}
+              </span>
+            </div>
+            <ChevronDown size={14} color="var(--text-muted)" />
           </button>
+
+          {showProfileMenu && (
+            <div
+              className="card"
+              style={{
+                position: 'absolute',
+                right: 0,
+                top: '48px',
+                width: '300px',
+                maxWidth: 'calc(100vw - 24px)',
+                zIndex: 210,
+                padding: '16px',
+                boxShadow: 'var(--shadow-pop)',
+                border: '1px solid var(--border-light)',
+                borderRadius: 'var(--radius-lg)',
+                backgroundColor: '#ffffff'
+              }}
+            >
+              {/* User Summary Header */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', paddingBottom: '12px', borderBottom: '1px solid var(--border-light)' }}>
+                <StudentAvatar
+                  name={user?.full_name || 'User'}
+                  profilePic={user?.profile_pic}
+                  studentId={user?.id || 0}
+                  size={44}
+                />
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {user?.full_name?.trim() || 'Klaso User'}
+                  </div>
+                  <span
+                    className="badge"
+                    style={{
+                      marginTop: '3px',
+                      backgroundColor: roleStyle.bg,
+                      color: roleStyle.text,
+                      border: `1px solid ${roleStyle.border}`,
+                      textTransform: 'uppercase',
+                      fontSize: '0.65rem',
+                      fontWeight: 700,
+                      padding: '1px 8px'
+                    }}
+                  >
+                    {user?.role || 'user'}
+                  </span>
+                </div>
+              </div>
+
+              {/* Real Database Account Fields */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '9px', padding: '12px 0', fontSize: '0.82rem', color: 'var(--text-main)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-muted)' }}>
+                  <Mail size={14} style={{ flexShrink: 0 }} />
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {user?.email || 'No email recorded'}
+                  </span>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-muted)' }}>
+                  <Hash size={14} style={{ flexShrink: 0 }} />
+                  <span>
+                    <strong>{user?.role === 'faculty' ? 'Faculty ID:' : user?.role === 'admin' ? 'Admin ID:' : 'Roll / ID:'}</strong>{' '}
+                    {user?.reg_no || 'Not assigned'}
+                  </span>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', color: 'var(--text-muted)' }}>
+                  <Building2 size={14} style={{ flexShrink: 0, marginTop: '2px' }} />
+                  <span>
+                    <strong>Department:</strong> {user?.department || 'Not specified'}
+                    {user?.role === 'student' && (
+                      <div style={{ fontSize: '0.76rem', color: 'var(--text-light)' }}>
+                        Class: {[user?.year, user?.section].filter(Boolean).join(' • ') || 'Not assigned'}
+                      </div>
+                    )}
+                    {user?.role !== 'student' && user?.designation && (
+                      <div style={{ fontSize: '0.76rem', color: 'var(--text-light)' }}>
+                        {user.designation}
+                      </div>
+                    )}
+                  </span>
+                </div>
+
+                {user?.role === 'student' && (
+                  <div
+                    style={{
+                      marginTop: '4px',
+                      padding: '10px 12px',
+                      borderRadius: 'var(--radius-md)',
+                      backgroundColor: (user?.total_classes || 0) === 0
+                        ? 'var(--bg-subtle)'
+                        : (user?.overall_attendance_percentage ?? 0) >= 75
+                          ? 'var(--pastel-mint-bg)'
+                          : 'var(--pastel-rose-bg)',
+                      border: `1px solid ${(user?.total_classes || 0) === 0
+                        ? 'var(--border-light)'
+                        : (user?.overall_attendance_percentage ?? 0) >= 75
+                          ? 'var(--pastel-mint-border)'
+                          : 'var(--pastel-rose-border)'}`,
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center'
+                    }}
+                  >
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 600, fontSize: '0.8rem' }}>
+                      <BarChart3 size={14} /> Overall Attendance
+                    </span>
+                    <span
+                      style={{
+                        fontWeight: 800,
+                        fontSize: '0.86rem',
+                        color: (user?.total_classes || 0) === 0
+                          ? 'var(--text-muted)'
+                          : (user?.overall_attendance_percentage ?? 0) >= 75
+                            ? 'var(--pastel-mint-text)'
+                            : 'var(--pastel-rose-text)'
+                      }}
+                    >
+                      {(user?.total_classes || 0) === 0
+                        ? 'No classes yet'
+                        : `${user?.overall_attendance_percentage ?? 0}% (${user?.attended_classes ?? 0}/${user?.total_classes ?? 0})`}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {/* Actions */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', paddingTop: '10px', borderTop: '1px solid var(--border-light)' }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => {
+                    setShowProfileMenu(false);
+                    navigate('/profile');
+                  }}
+                  style={{ width: '100%', justifyContent: 'center', fontSize: '0.82rem', padding: '8px 12px' }}
+                >
+                  <User size={15} /> View Full Profile
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={handleLogout}
+                  style={{
+                    width: '100%',
+                    justifyContent: 'center',
+                    fontSize: '0.82rem',
+                    padding: '8px 12px',
+                    backgroundColor: 'var(--pastel-rose-bg)',
+                    color: 'var(--pastel-rose-text)',
+                    border: '1px solid var(--pastel-rose-border)'
+                  }}
+                >
+                  <LogOut size={15} /> Log Out
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </header>

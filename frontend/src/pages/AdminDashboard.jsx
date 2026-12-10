@@ -141,6 +141,13 @@ export const AdminDashboard = () => {
           <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#065f46', marginTop: '4px' }}>{stats?.total_subjects}</div>
         </div>
 
+        <div className="card" style={{ background: '#f5f3ff', borderColor: '#ddd6fe' }}>
+          <div style={{ color: '#6d28d9', fontSize: '0.8rem', fontWeight: 700 }}>System Attendance</div>
+          <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#5b21b6', marginTop: '4px' }}>
+            {(stats?.total_attendance_records ?? 0) === 0 ? 'No classes yet' : `${stats?.overall_attendance_pct ?? 0}%`}
+          </div>
+        </div>
+
         <div className="card" style={{ background: '#fee2e2', borderColor: '#fca5a5' }}>
           <div style={{ color: '#b91c1c', fontSize: '0.8rem', fontWeight: 700 }}>Low Attendance Risk</div>
           <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#991b1b', marginTop: '4px' }}>{stats?.low_attendance_students}</div>
@@ -370,6 +377,7 @@ export const AdminDashboard = () => {
                 <th>Role</th>
                 <th>Reg / ID</th>
                 <th>Department</th>
+                <th>Attendance</th>
                 <th>Status</th>
                 <th>Action</th>
               </tr>
@@ -389,7 +397,23 @@ export const AdminDashboard = () => {
                     </span>
                   </td>
                   <td>{u.reg_no || '-'}</td>
-                  <td>{u.department || 'CSE'}</td>
+                  <td>{u.department || 'Not specified'}</td>
+                  <td>
+                    {u.role === 'student' ? (
+                      (u.total_classes || 0) === 0 ? (
+                        <span style={{ color: '#64748b', fontSize: '0.8rem', fontWeight: 600 }}>No classes yet</span>
+                      ) : (
+                        <span
+                          className={`badge ${u.is_low_attendance ? 'badge-critical' : 'badge-good'}`}
+                          title={`${u.attended_classes}/${u.total_classes} classes`}
+                        >
+                          {u.overall_attendance_percentage}% ({u.attended_classes}/{u.total_classes})
+                        </span>
+                      )
+                    ) : (
+                      <span style={{ color: '#94a3b8' }}>—</span>
+                    )}
+                  </td>
                   <td>
                     <span className={`badge ${u.is_active ? 'badge-good' : 'badge-critical'}`}>
                       {u.is_active ? 'Active' : 'Deactivated'}
