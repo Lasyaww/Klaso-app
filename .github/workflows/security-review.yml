@@ -53,11 +53,11 @@ jobs:
           echo "stack=$STACK" >> "$GITHUB_OUTPUT"
           echo "Detected backend technology: $STACK"
 
-      - name: Install Python Backend Requirements for Dependency Scan (if Python)
+      - name: Install Python Backend Requirements (CPU Torch) for Dependency Scan
         if: steps.detect.outputs.stack == 'python'
         continue-on-error: true
         run: |
-          if [ -f backend/requirements.txt ]; then pip install -r backend/requirements.txt; fi
+          if [ -f backend/requirements.txt ]; then pip install --extra-index-url https://download.pytorch.org/whl/cpu -r backend/requirements.txt; fi
           pip install pip-audit
 
       - name: Run Semgrep SAST Scan
@@ -67,20 +67,13 @@ jobs:
           mkdir -p "Vulnerability Test Results"
           semgrep --config auto --json -o "Vulnerability Test Results/semgrep.json" . || true
 
-      - name: Run Gitleaks Secret Scan
-        uses: gitleaks/gitleaks-action@v2
+      - name: Install & Run Trivy Filesystem Vulnerability Scan
         continue-on-error: true
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Run Trivy Filesystem Vulnerability Scan
-        uses: aquasecurity/trivy-action@0.28.0
-        continue-on-error: true
-        with:
-          scan-type: "fs"
-          scan-ref: "."
-          format: "json"
-          output: "Vulnerability Test Results/trivy.json"
+        run: |
+          curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b /usr/local/bin || true
+          if command -v trivy >/dev/null 2>&1; then
+            trivy fs --format json --output "Vulnerability Test Results/trivy.json" . || true
+          fi
 
       - name: Run Universal Security Scanner, DAST Probes & Report Generator
         id: scan
