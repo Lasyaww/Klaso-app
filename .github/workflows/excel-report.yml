@@ -10,6 +10,9 @@ jobs:
   backend-excel-report:
     name: Backend Tests & Excel Report
     runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ vars.DEPLOYED_URL }}
 
     steps:
       - name: Checkout repository
@@ -132,3 +135,19 @@ jobs:
           name: Klaso-Excel-Report
           path: Klaso_Test_Report.xlsx
           if-no-files-found: error
+
+      - name: Publish Run Summary
+        if: always()
+        env:
+          DEPLOYED_URL: ${{ vars.DEPLOYED_URL }}
+        run: |
+          LIVE_URL="${DEPLOYED_URL:-Not configured yet (set DEPLOYED_URL repository variable)}"
+          {
+            echo "Live app: $LIVE_URL"
+            echo ""
+            echo "Download the Excel report from the Artifacts section below."
+            echo ""
+            echo "- **Commit SHA:** \`$GITHUB_SHA\`"
+            echo "- **Branch:** \`$GITHUB_REF_NAME\`"
+            echo "- **Run Time:** \`$(date -u '+%Y-%m-%d %H:%M:%S UTC')\`"
+          } >> "$GITHUB_STEP_SUMMARY"
