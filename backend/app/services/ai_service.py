@@ -20,13 +20,26 @@ if os.path.exists(env_file):
 else:
     load_dotenv()
 
-# Initialize Groq AI
+# Initialize AI Provider (Groq by default, or local Ollama via OpenAI-compatible client)
+AI_PROVIDER = os.getenv("AI_PROVIDER", "groq").strip().lower()
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
+AI_BASE_URL = os.getenv("AI_BASE_URL", "http://localhost:11434/v1")
+AI_API_KEY = os.getenv("AI_API_KEY", "ollama")
+AI_MODEL = os.getenv("AI_MODEL", "llama3.2:3b")
+CHAT_MODEL = AI_MODEL if AI_PROVIDER == "ollama" else "openai/gpt-oss-20b"
+VISION_MODEL = AI_MODEL if AI_PROVIDER == "ollama" else "llama-3.2-11b-vision-preview"
+
 from groq import Groq
+from openai import OpenAI
 from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
 import base64
 
-if GROQ_API_KEY:
+if AI_PROVIDER == "ollama":
+    llm = OpenAI(base_url=AI_BASE_URL, api_key=AI_API_KEY)
+    local_model = None
+    local_tokenizer = None
+    print(f"Ollama AI Initialized ({AI_BASE_URL}, model={AI_MODEL}).")
+elif GROQ_API_KEY:
     llm = Groq(api_key=GROQ_API_KEY)
     local_model = None
     local_tokenizer = None
@@ -121,7 +134,7 @@ def generate_ai_chat_response(
                     }
                 ]
                 try:
-                    response = llm.chat.completions.create(model="llama-3.2-11b-vision-preview", messages=messages)
+                    response = llm.chat.completions.create(model=VISION_MODEL, messages=messages)
                 except Exception as ve:
                     print(f"Vision API Error: {ve}")
                     return "⚠️ **Image Analysis Not Supported:** Your current API key does not have access to a vision model (llama-3.2-11b-vision-preview). Please upload your study material as a **PDF** or **Text document** instead, and I will be happy to help!"
@@ -130,7 +143,7 @@ def generate_ai_chat_response(
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": user_prompt}
                 ]
-                response = llm.chat.completions.create(model="openai/gpt-oss-20b", messages=messages)
+                response = llm.chat.completions.create(model=CHAT_MODEL, messages=messages)
                 
             reply_text = response.choices[0].message.content
             
@@ -283,7 +296,7 @@ def summarize_notes_ai(note_title: str, content_text: str, subject_name: str) ->
             )
             
             messages = [{"role": "user", "content": prompt}]
-            response = llm.chat.completions.create(model="openai/gpt-oss-20b", messages=messages, response_format={"type": "json_object"})
+            response = llm.chat.completions.create(model=CHAT_MODEL, messages=messages, response_format={"type": "json_object"})
             text = response.choices[0].message.content
             
             text = text.strip()
@@ -343,7 +356,7 @@ def generate_ai_quiz(subject_name: str, topic: str, difficulty: str, num_questio
             )
                 
             messages = [{"role": "user", "content": prompt}]
-            response = llm.chat.completions.create(model="openai/gpt-oss-20b", messages=messages, response_format={"type": "json_object"})
+            response = llm.chat.completions.create(model=CHAT_MODEL, messages=messages, response_format={"type": "json_object"})
             text = response.choices[0].message.content
             
             text = text.strip()
@@ -402,7 +415,7 @@ def generate_quick_revision_cards(topics: list) -> list:
         if llm:
             messages = [{"role": "user", "content": prompt}]
             response = llm.chat.completions.create(
-                model="openai/gpt-oss-20b",
+                model=CHAT_MODEL,
                 messages=messages,
                 response_format={"type": "json_object"}
             )
@@ -472,7 +485,7 @@ Respond ONLY with a valid JSON object matching this schema:
 
     messages = [{"role": "user", "content": prompt}]
     response = llm.chat.completions.create(
-        model="openai/gpt-oss-20b",
+        model=CHAT_MODEL,
         messages=messages,
         response_format={"type": "json_object"},
         timeout=15.0

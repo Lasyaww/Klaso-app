@@ -23,16 +23,24 @@ import { SemesterSubjectsPage } from './pages/SemesterSubjectsPage';
 import { SubjectDetailsPage } from './pages/SubjectDetailsPage';
 
 import { FacultyAttendancePage } from './pages/FacultyAttendancePage';
+import { FacultyAssessmentsPage } from './pages/FacultyAssessmentsPage';
+import { ResultsPage } from './pages/ResultsPage';
+import { BulkRegisterUsersPage } from './pages/BulkRegisterUsersPage';
+import { SetPasswordPage } from './pages/SetPasswordPage';
 import { ProfilePage } from './pages/ProfilePage';
 
 // Protected Route Guard
-const ProtectedRoute = ({ children, allowedRoles }) => {
+const ProtectedRoute = ({ children, allowedRoles, allowInitialPasswordPage = false }) => {
   const { user, loading } = useAuth();
 
   if (loading) return null;
 
   if (!user) {
     return <Navigate to="/login" replace />;
+  }
+
+  if (user.must_change_password && !allowInitialPasswordPage) {
+    return <Navigate to="/set-password" replace />;
   }
 
   if (allowedRoles && !allowedRoles.includes(user.role)) {
@@ -195,6 +203,17 @@ export default function App() {
           />
 
           <Route
+            path="/results"
+            element={
+              <ProtectedRoute allowedRoles={['student']}>
+                <MainLayout>
+                  <ResultsPage />
+                </MainLayout>
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
             path="/faculty/attendance"
             element={
               <ProtectedRoute allowedRoles={['faculty']}>
@@ -217,12 +236,43 @@ export default function App() {
           />
 
           <Route
+            path="/faculty/assessments"
+            element={
+              <ProtectedRoute allowedRoles={['faculty']}>
+                <MainLayout>
+                  <FacultyAssessmentsPage />
+                </MainLayout>
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
             path="/admin/management"
             element={
               <ProtectedRoute allowedRoles={['admin']}>
                 <MainLayout>
                   <AdminDashboard />
                 </MainLayout>
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/admin/bulk-register"
+            element={
+              <ProtectedRoute allowedRoles={['admin']}>
+                <MainLayout>
+                  <BulkRegisterUsersPage />
+                </MainLayout>
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/set-password"
+            element={
+              <ProtectedRoute allowInitialPasswordPage={true}>
+                <SetPasswordPage />
               </ProtectedRoute>
             }
           />

@@ -18,6 +18,11 @@ from app.services.attendance_utils import (
     compute_student_subject_attendance,
 )
 from app.services.rag.rag_pipeline import ingest_document
+from app.services.slot_rotation import (
+    get_rotation_info_for_date,
+    get_next_instructional_day_info,
+    validate_slot_active_for_attendance,
+)
 
 try:
     import PyPDF2
@@ -28,15 +33,25 @@ router = APIRouter(prefix="/api/faculty", tags=["Faculty Features"])
 
 @router.get("/classes")
 def get_faculty_classes(
+    date: str = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(["faculty"]))
 ):
+    target_date = date or datetime.now().strftime("%Y-%m-%d")
+    today_rot = get_rotation_info_for_date(db, target_date)
+    next_rot = get_next_instructional_day_info(db, target_date)
+    active_slots = set(today_rot["active_slots"])
+
     sessions = db.query(ClassSession).filter(ClassSession.faculty_id == current_user.id).all()
     result = []
     for s in sessions:
         classroom = s.classroom
         building = classroom.building if classroom else None
         student_count = db.query(StudentEnrollment).filter(StudentEnrollment.class_session_id == s.id).count()
+        norm_slot = s.slot.strip().upper() if s.slot else None
+        is_active_today = (
+            today_rot["is_instructional"] and (norm_slot in active_slots if norm_slot else True)
+        )
 
         result.append({
             "id": s.id,
@@ -44,10 +59,18 @@ def get_faculty_classes(
             "subject_code": s.subject.code,
             "subject_name": s.subject.name,
             "day_of_week": s.day_of_week,
+            "slot": norm_slot,
+            "is_active_today": is_active_today,
+            "today_active_slots": today_rot["active_slots"],
+            "today_is_instructional": today_rot["is_instructional"],
+            "today_reason": today_rot["reason"],
+            "next_day_date": next_rot["date"],
+            "next_day_name": next_rot["day_name"],
+            "next_day_slots": next_rot["active_slots"],
             "start_time": s.start_time,
             "end_time": s.end_time,
-            "building_name": building.name if building else "Block B",
-            "room_number": classroom.room_number if classroom else "204",
+            "building_name": building.name if building else "Main Block",
+            "room_number": classroom.room_number if classroom else "TBA",
             "section": s.section,
             "semester": s.semester,
             "total_students": student_count
@@ -109,6 +132,7 @@ def get_class_students(
     classroom = session.classroom
     building = classroom.building if classroom else None
     faculty_user = session.faculty or current_user
+    slot_allowed, slot_reason, rot_info = validate_slot_active_for_attendance(db, session.slot, date)
 
     return {
         "class_id": class_id,
@@ -117,11 +141,15 @@ def get_class_students(
         "subject_code": session.subject.code,
         "semester": session.semester,
         "section": session.section,
+        "slot": session.slot,
+        "is_slot_active": slot_allowed,
+        "slot_restriction_reason": slot_reason if not slot_allowed else None,
+        "rotation_info": rot_info,
         "start_time": session.start_time,
         "end_time": session.end_time,
         "day_of_week": session.day_of_week,
-        "room_number": classroom.room_number if classroom else "204",
-        "building_name": building.name if building else "Block B",
+        "room_number": classroom.room_number if classroom else "TBA",
+        "building_name": building.name if building else "Main Block",
         "faculty_name": faculty_user.full_name if faculty_user else "Faculty",
         "date": date,
         "total_enrolled": len(students),
@@ -140,6 +168,10 @@ def mark_attendance(
         raise HTTPException(status_code=404, detail="Class session not found.")
     if session.faculty_id != current_user.id:
         raise HTTPException(status_code=403, detail="Not authorized to mark attendance for another faculty's class.")
+
+    slot_allowed, slot_reason, _ = validate_slot_active_for_attendance(db, session.slot, req.date)
+    if not slot_allowed:
+        raise HTTPException(status_code=400, detail=slot_reason)
 
     subject = session.subject
     faculty_user = session.faculty or current_user
@@ -259,21 +291,25 @@ def get_low_attendance_alerts(
 @router.get("/materials")
 def get_faculty_materials(
     class_id: int = None,
+    subject_id: int = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(["faculty"]))
 ):
     query = db.query(Note).filter(Note.faculty_id == current_user.id)
     if class_id:
         query = query.filter(Note.class_session_id == class_id)
+    if subject_id:
+        query = query.filter(Note.subject_id == subject_id)
     notes = query.order_by(Note.created_at.desc()).all()
     return [{
         "id": n.id,
         "title": n.title,
         "description": n.description,
         "file_url": n.file_url,
+        "link_url": n.link_url,
         "subject_id": n.subject_id,
-        "subject_name": n.subject.name if n.subject else "Subject",
-        "subject_code": n.subject.code if n.subject else "SUBJ",
+        "subject_name": n.subject.name if n.subject else "",
+        "subject_code": n.subject.code if n.subject else "",
         "class_session_id": n.class_session_id,
         "created_at": n.created_at
     } for n in notes]
@@ -352,11 +388,26 @@ def upload_note(
     subject_id: int = Form(...),
     class_session_id: int = Form(None),
     content_text: str = Form(""),
+    link_url: str = Form(None),
     file: UploadFile = File(None),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(["faculty"]))
 ):
-    file_url = "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf"
+    # Verify faculty teaches this subject
+    teaches_session = db.query(ClassSession).filter(
+        ClassSession.faculty_id == current_user.id,
+        ClassSession.subject_id == subject_id
+    ).first()
+    if not teaches_session:
+        raise HTTPException(
+            status_code=403,
+            detail="You can only upload course materials for subjects you are assigned to teach."
+        )
+
+    if class_session_id is None:
+        class_session_id = teaches_session.id
+
+    file_url = None
     backend_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     uploads_dir = os.path.join(backend_dir, "uploads")
     os.makedirs(uploads_dir, exist_ok=True)
@@ -396,11 +447,13 @@ def upload_note(
     if class_session_id:
         db.query(LectureAIContent).filter(LectureAIContent.class_session_id == class_session_id).delete()
 
+    clean_link = link_url.strip() if link_url and link_url.strip() else None
     note = Note(
         title=title,
         description=description,
-        content_text=content_text or f"Comprehensive class notes on '{title}' covering core definitions and exam tips.",
+        content_text=content_text or description or "",
         file_url=file_url,
+        link_url=clean_link,
         subject_id=subject_id,
         class_session_id=class_session_id,
         faculty_id=current_user.id

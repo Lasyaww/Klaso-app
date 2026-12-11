@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import {
   LayoutDashboard, Clock, BookOpen, Bot, Award,
   Users, UserCheck, Building, ShieldCheck, User,
-  Library, Layers, ChevronLeft, ChevronRight, Sparkles
+  Library, Layers, ChevronLeft, ChevronRight, Sparkles, ClipboardCheck, BarChart3
 } from 'lucide-react';
 
 export const Sidebar = ({ isCollapsed, setIsCollapsed }) => {
@@ -15,8 +15,9 @@ export const Sidebar = ({ isCollapsed, setIsCollapsed }) => {
     { name: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
     { name: 'Timetable', path: '/timetable', icon: Clock },
     { name: 'Attendance', path: '/attendance', icon: UserCheck },
+    { name: 'Course Materials', path: '/notes', icon: BookOpen },
+    { name: 'Results', path: '/results', icon: BarChart3 },
     { name: 'My Semesters', path: '/semesters', icon: Library },
-    { name: 'My Notes', path: '/notes', icon: BookOpen },
     { name: 'AI Recovery', path: '/ai-study-buddy', icon: Bot, highlight: true },
     { name: 'Quizzes', path: '/quizzes', icon: Award },
     { name: 'Profile', path: '/profile', icon: User },
@@ -25,6 +26,7 @@ export const Sidebar = ({ isCollapsed, setIsCollapsed }) => {
   const facultyNav = [
     { name: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
     { name: 'Mark Attendance', path: '/faculty/attendance', icon: UserCheck },
+    { name: 'Assessments', path: '/faculty/assessments', icon: ClipboardCheck },
     { name: 'Course Materials', path: '/notes', icon: BookOpen },
     { name: 'AI Quiz Studio', path: '/dashboard', state: { openQuizStudio: true }, icon: Award },
     { name: 'Profile', path: '/profile', icon: User },
@@ -32,7 +34,8 @@ export const Sidebar = ({ isCollapsed, setIsCollapsed }) => {
 
   const adminNav = [
     { name: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
-    { name: 'Users Control', path: '/admin/management', icon: Users },
+    { name: 'Bulk Register Users', path: '/admin/bulk-register', icon: Users },
+    { name: 'Users Control', path: '/admin/management', icon: ShieldCheck },
     { name: 'Profile', path: '/profile', icon: User },
   ];
 

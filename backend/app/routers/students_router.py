@@ -14,6 +14,10 @@ from app.services.attendance_utils import (
     get_attendance_status,
     summarize_attendance_logs,
 )
+from app.services.slot_rotation import (
+    get_rotation_info_for_date,
+    get_next_instructional_day_info,
+)
 
 router = APIRouter(prefix="/api/students", tags=["Student Features"])
 
@@ -50,7 +54,7 @@ def get_student_attendance(
         subject_ids = list(set([s.subject_id for s in sessions]))
         subjects = db.query(Subject).filter(Subject.id.in_(subject_ids)).all()
     else:
-        subjects = db.query(Subject).filter(Subject.semester_number == sem_num).all()
+        subjects = []
     subjects_summary = []
     total_all_classes = 0
     total_all_attended = 0
@@ -155,9 +159,9 @@ def get_student_attendance(
                     "lecture_topic": m_rec.lecture_topic,
                     "date": r.date,
                     "time": f"{session.start_time} – {session.end_time}",
-                    "building_name": building.name if building else "Academic Block B",
-                    "block": building.block if building else "Block B",
-                    "room_number": classroom.room_number if classroom else "Room 204",
+                    "building_name": building.name if building else "Main Block",
+                    "block": building.block if building else "",
+                    "room_number": classroom.room_number if classroom else "TBA",
                     "status": "Absent",
                     "completion_percentage": m_rec.completion_percentage,
                     "read_notes_completed": m_rec.read_notes_completed,
@@ -191,62 +195,108 @@ def get_student_attendance(
     }
 
 
+def _get_student_enrolled_sessions(db: Session, student_id: int) -> list:
+    enrollments = db.query(StudentEnrollment).filter(StudentEnrollment.student_id == student_id).all()
+    session_ids = [e.class_session_id for e in enrollments]
+    if not session_ids:
+        return []
+    return db.query(ClassSession).filter(ClassSession.id.in_(session_ids)).all()
+
+
+def _serialize_session_item(s: ClassSession) -> dict:
+    classroom = s.classroom
+    building = classroom.building if classroom else None
+    return {
+        "id": s.id,
+        "subject_id": s.subject_id,
+        "subject_code": s.subject.code if s.subject else "",
+        "subject_name": s.subject.name if s.subject else "",
+        "faculty_name": s.faculty.full_name if s.faculty else "Unassigned",
+        "slot": s.slot.upper() if s.slot else None,
+        "day_of_week": s.day_of_week,
+        "start_time": s.start_time,
+        "end_time": s.end_time,
+        "building_name": building.name if building else "Main Block",
+        "block": building.block if building else "",
+        "room_number": classroom.room_number if classroom else "TBA",
+        "floor": classroom.floor if classroom else "",
+        "building": building.name if building else "Main Block",
+        "room": classroom.room_number if classroom else "TBA",
+    }
+
+
 @router.get("/today-classes")
 def get_today_classes(
+    date: str = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(["student"]))
 ):
-    student_id = current_user.id
-    enrollments = db.query(StudentEnrollment).filter(StudentEnrollment.student_id == student_id).all()
-    session_ids = [e.class_session_id for e in enrollments]
+    sessions = _get_student_enrolled_sessions(db, current_user.id)
+    target_date = date or datetime.now().strftime("%Y-%m-%d")
+    rot_info = get_rotation_info_for_date(db, target_date)
 
-    # Map today's day of week
-    today_name = datetime.now().strftime("%A")
-    # For demo fallback if weekend, show Monday's schedule
-    if today_name in ["Saturday", "Sunday"]:
-        today_name = "Monday"
+    if not rot_info["is_instructional"]:
+        return []
 
-    if session_ids:
-        sessions = db.query(ClassSession).filter(
-            ClassSession.id.in_(session_ids),
-            ClassSession.day_of_week == today_name
-        ).all()
-    else:
-        import re
-        year_str = str(current_user.year or "3")
-        match = re.search(r'\d', year_str)
-        year_num = int(match.group()) if match else 3
-        sem_num = (year_num * 2) - 1
-        
-        def get_ordinal(n):
-            if 11 <= (n % 100) <= 13: return str(n) + 'th'
-            return str(n) + {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')
-            
-        target_sem_str = f"{get_ordinal(sem_num)} Semester"
-        sessions = db.query(ClassSession).filter(
-            ClassSession.semester == target_sem_str,
-            ClassSession.section == (current_user.section or "Section A"),
-            ClassSession.day_of_week == today_name
-        ).all()
+    active_slots = set(rot_info["active_slots"])
+    today_name = rot_info["day_name"]
 
-    today_classes = []
+    filtered = []
     for s in sessions:
-        classroom = s.classroom
-        building = classroom.building if classroom else None
-        today_classes.append({
-            "id": s.id,
-            "subject_code": s.subject.code,
-            "subject_name": s.subject.name,
-            "faculty_name": s.faculty.full_name if s.faculty else "Faculty",
-            "start_time": s.start_time,
-            "end_time": s.end_time,
-            "building_name": building.name if building else "Academic Block B",
-            "block": building.block if building else "Block B",
-            "room_number": classroom.room_number if classroom else "Room 204",
-            "floor": classroom.floor if classroom else "2nd Floor"
-        })
+        norm_slot = s.slot.strip().upper() if s.slot else None
+        if norm_slot:
+            if norm_slot in active_slots:
+                filtered.append(s)
+        elif s.day_of_week == today_name:
+            filtered.append(s)
 
-    return today_classes
+    return [_serialize_session_item(s) for s in filtered]
+
+
+@router.get("/rotation-schedule")
+def get_student_rotation_schedule(
+    date: str = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(["student"]))
+):
+    """Return today's active A/B or C/D slots & classes, next instructional day's slots & classes, and enrolled 4-slot assignments."""
+    target_date = date or datetime.now().strftime("%Y-%m-%d")
+    today_rot = get_rotation_info_for_date(db, target_date)
+    next_rot = get_next_instructional_day_info(db, target_date)
+    sessions = _get_student_enrolled_sessions(db, current_user.id)
+
+    def _classes_for_slots(active_list: list, is_instr: bool) -> list:
+        if not is_instr:
+            return []
+        slot_set = set(active_list)
+        matched = [
+            _serialize_session_item(s)
+            for s in sessions
+            if s.slot and s.slot.strip().upper() in slot_set
+        ]
+        matched.sort(key=lambda x: (x["slot"] or "Z", x["start_time"] or ""))
+        return matched
+
+    slot_assignments = {}
+    for s in sessions:
+        key = s.slot.strip().upper() if s.slot else None
+        if key:
+            slot_assignments[key] = _serialize_session_item(s)
+
+    return {
+        "today": {
+            **today_rot,
+            "classes": _classes_for_slots(today_rot["active_slots"], today_rot["is_instructional"]),
+        },
+        "next_day": {
+            **next_rot,
+            "classes": _classes_for_slots(next_rot["active_slots"], next_rot["is_instructional"]),
+        },
+        "slot_assignments": [
+            {"slot": sl, "assigned": sl in slot_assignments, "session": slot_assignments.get(sl)}
+            for sl in ["A", "B", "C", "D"]
+        ],
+    }
 
 
 @router.get("/timetable")
@@ -254,48 +304,35 @@ def get_timetable(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(["student"]))
 ):
-    student_id = current_user.id
-    enrollments = db.query(StudentEnrollment).filter(StudentEnrollment.student_id == student_id).all()
-    session_ids = [e.class_session_id for e in enrollments]
-
-    if session_ids:
-        sessions = db.query(ClassSession).filter(ClassSession.id.in_(session_ids)).all()
-    else:
-        import re
-        year_str = str(current_user.year or "3")
-        match = re.search(r'\d', year_str)
-        year_num = int(match.group()) if match else 3
-        sem_num = (year_num * 2) - 1
-        
-        def get_ordinal(n):
-            if 11 <= (n % 100) <= 13: return str(n) + 'th'
-            return str(n) + {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')
-            
-        target_sem_str = f"{get_ordinal(sem_num)} Semester"
-        sessions = db.query(ClassSession).filter(
-            ClassSession.semester == target_sem_str,
-            ClassSession.section == (current_user.section or "Section A")
-        ).all()
-
+    sessions = _get_student_enrolled_sessions(db, current_user.id)
     days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
     timetable_by_day = {day: [] for day in days}
 
-    for s in sessions:
-        classroom = s.classroom
-        building = classroom.building if classroom else None
-        item = {
-            "id": s.id,
-            "subject_code": s.subject.code,
-            "subject_name": s.subject.name,
-            "faculty_name": s.faculty.full_name if s.faculty else "Faculty",
-            "day_of_week": s.day_of_week,
-            "start_time": s.start_time,
-            "end_time": s.end_time,
-            "building": building.name if building else "Block B",
-            "room": classroom.room_number if classroom else "Room 204"
-        }
-        if s.day_of_week in timetable_by_day:
-            timetable_by_day[s.day_of_week].append(item)
+    # Build weekday map aligned with A/B & C/D slot rotation across the upcoming week starting today
+    today_d = datetime.now().date()
+    day_index = {}
+    from datetime import timedelta
+    # Build current week (Monday-Saturday) dates and evaluate rotation cleanly
+    monday = today_d - timedelta(days=today_d.weekday())
+    for offset, day_name in enumerate(days):
+        d_str = (monday + timedelta(days=offset)).isoformat()
+        day_index[day_name] = get_rotation_info_for_date(db, d_str)
+
+    for day in days:
+        rot = day_index[day]
+        if not rot["is_instructional"]:
+            continue
+        active_slots = set(rot["active_slots"])
+        for s in sessions:
+            norm_slot = s.slot.strip().upper() if s.slot else None
+            if norm_slot:
+                if norm_slot in active_slots:
+                    item = _serialize_session_item(s)
+                    item["day_of_week"] = day
+                    item["rotation_group"] = rot["day_group"]
+                    timetable_by_day[day].append(item)
+            elif s.day_of_week == day:
+                timetable_by_day[day].append(_serialize_session_item(s))
 
     return timetable_by_day
 

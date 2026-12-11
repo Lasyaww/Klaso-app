@@ -8,7 +8,8 @@ from app.database.connection import Base, engine
 from app.database.seed_data import init_db_and_seed
 from app.routers import (
     auth_router, students_router, faculty_router, admin_router,
-    ai_router, notes_router, quizzes_router, notifications_router, semesters_router
+    ai_router, notes_router, quizzes_router, notifications_router, semesters_router,
+    assessments_router, bulk_users_router
 )
 
 @asynccontextmanager
@@ -25,9 +26,19 @@ app = FastAPI(
 )
 
 # CORS Configuration
+cors_env = os.getenv("CORS_ORIGINS", "")
+allowed_origins = [
+    origin.strip() for origin in cors_env.split(",") if origin.strip()
+] or [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=allowed_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -49,6 +60,8 @@ app.include_router(ai_router.router)
 app.include_router(notes_router.router)
 app.include_router(quizzes_router.router)
 app.include_router(notifications_router.router)
+app.include_router(assessments_router.router)
+app.include_router(bulk_users_router.router)
 
 @app.get("/")
 def root():

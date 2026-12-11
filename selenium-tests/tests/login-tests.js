@@ -1613,22 +1613,29 @@ async function suiteStudentAcademicModules(driver) {
 
   // Notes, Quizzes & AI Missed Class Recovery (15 cases)
   await runCase(driver, {
-    module: M, scenario: 'Course Notes & Study Materials (/notes) page loads',
-    action: 'Navigate to /notes via sidebar', expected: 'Shows Course Notes & Study Materials'
+    module: M, scenario: 'Course Notes & Study Materials (/notes) page loads with subject dropdown',
+    action: 'Navigate to /notes via sidebar', expected: 'Shows Course Notes & Select Subject dropdown'
   }, async () => {
     await navTo(driver, '/notes');
-    await driver.sleep(400);
-    assert((await getBodyText(driver)).includes('Course Notes'));
-    return 'Loaded /notes cleanly';
+    await driver.sleep(500);
+    const body = await getBodyText(driver);
+    assert(body.includes('Course Notes'));
+    assert(body.includes('Select Subject'));
+    const sel = await driver.findElement(By.id('subject-select'));
+    const opts = await sel.findElements(By.css('option'));
+    assert(opts.length >= 1, 'Expected at least 1 subject option in dropdown');
+    return `Loaded /notes cleanly with ${opts.length} subject dropdown options`;
   });
 
   await runCase(driver, {
-    module: M, scenario: 'Notes page lists seeded lecture materials & student assistant CTA',
-    action: 'Verify note cards & Open Missed Class Assistant button visible', expected: 'At least 1 note rendered'
+    module: M, scenario: 'Notes page lists seeded lecture materials, search box & student assistant CTA',
+    action: 'Verify dropdown filtering, title search box & Open Missed Class Assistant button visible', expected: 'At least 1 note rendered and controls visible'
   }, async () => {
     const body = await getBodyText(driver);
     assert(body.includes('Open Missed Class Assistant'));
-    return 'Notes & AI Recovery CTA rendered';
+    const searchEl = await driver.findElement(By.id('material-search'));
+    assert(searchEl !== null);
+    return 'Notes dropdown, search input & AI Recovery CTA rendered';
   });
 
   await runCase(driver, {
@@ -1795,15 +1802,18 @@ async function suiteFacultyWorkflows(driver) {
   });
 
   await runCase(driver, {
-    module: M, scenario: 'Faculty Sidebar Course Materials opens /notes without student AI CTA',
-    action: 'Click Course Materials in Faculty Sidebar', expected: '/notes opens without "Open Missed Class Assistant"'
+    module: M, scenario: 'Faculty Sidebar Course Materials opens /notes with Select Subject dropdown without student AI CTA',
+    action: 'Click Course Materials in Faculty Sidebar', expected: '/notes opens with dropdown and without "Open Missed Class Assistant"'
   }, async () => {
     await navTo(driver, '/notes');
-    await driver.sleep(400);
+    await driver.sleep(500);
     const body = await getBodyText(driver);
     assert(body.includes('Course Notes'));
+    assert(body.includes('Select Subject'));
+    const sel = await driver.findElement(By.id('subject-select'));
+    assert((await sel.findElements(By.css('option'))).length >= 1);
     assert(!body.includes('Open Missed Class Assistant'));
-    return 'Faculty view of /notes verified cleanly';
+    return 'Faculty view of /notes dropdown verified cleanly';
   });
 
   // Faculty Mark Attendance Page (16 cases)

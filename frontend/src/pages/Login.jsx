@@ -5,45 +5,53 @@ import { Logo } from '../components/Logo';
 import { UserCheck, GraduationCap, ShieldAlert, LogIn, ArrowRight, CheckCircle2 } from 'lucide-react';
 import api from '../services/api';
 
+const DEMO_CREDENTIALS = {
+  student: { email: 'student@klaso.edu', regNo: 'STU101', password: 'Student@123' },
+  faculty: { email: 'faculty@klaso.edu', regNo: 'FAC101', password: 'Faculty@123' },
+  admin: { email: 'admin@klaso.edu', regNo: '', password: 'Admin@123' }
+};
+
 export const Login = () => {
   const { loginUser } = useAuth();
   const navigate = useNavigate();
+  const isDemoMode = import.meta.env.VITE_DEMO_MODE === 'true';
 
   const [role, setRole] = useState('student'); // 'student', 'faculty', 'admin'
-  const [email, setEmail] = useState('lasya@klaso.edu');
-  const [regNo, setRegNo] = useState('22ABC123');
-  const [password, setPassword] = useState('Student@123');
+  const [email, setEmail] = useState(isDemoMode ? DEMO_CREDENTIALS.student.email : '');
+  const [regNo, setRegNo] = useState(isDemoMode ? DEMO_CREDENTIALS.student.regNo : '');
+  const [password, setPassword] = useState(isDemoMode ? DEMO_CREDENTIALS.student.password : '');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
   const handleRoleSwitch = (newRole) => {
     setRole(newRole);
     setError('');
-    if (newRole === 'student') {
-      setEmail('lasya@klaso.edu');
-      setRegNo('22ABC123');
-      setPassword('Student@123');
-    } else if (newRole === 'faculty') {
-      setEmail('dr.kumar@klaso.edu');
-      setRegNo('FAC001');
-      setPassword('Faculty@123');
+    if (isDemoMode) {
+      const creds = DEMO_CREDENTIALS[newRole];
+      setEmail(creds.email);
+      setRegNo(creds.regNo);
+      setPassword(creds.password);
     } else {
-      setEmail('admin@klaso.edu');
+      setEmail('');
       setRegNo('');
-      setPassword('Admin@123');
+      setPassword('');
     }
   };
 
   const handleLogin = (e) => {
     e.preventDefault();
     setError('');
+    if (!email.trim() || !password || (role !== 'admin' && !regNo.trim())) {
+      setError('Please enter your email, ID/registration number (for Student/Faculty), and password.');
+      return;
+    }
     setLoading(true);
 
     api.post('/auth/login', {
-      email,
+      email: email.trim(),
       password,
       role,
-      reg_no: role !== 'admin' ? regNo : undefined
+      reg_no: role !== 'admin' ? regNo.trim() : undefined
     })
       .then((data) => {
         loginUser(data);
@@ -179,13 +187,13 @@ export const Login = () => {
           </div>
         )}
 
-        <form onSubmit={handleLogin}>
+        <form onSubmit={handleLogin} noValidate>
           <div className="form-group">
             <label>College Email Address</label>
             <input
               type="email"
               className="form-control"
-              placeholder={role === 'student' ? 'student@klaso.edu' : role === 'faculty' ? 'faculty@klaso.edu' : 'admin@klaso.edu'}
+              placeholder={role === 'student' ? 'Enter student email' : role === 'faculty' ? 'Enter faculty email' : 'Enter admin email (e.g. admin@klaso.edu)'}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
@@ -200,7 +208,7 @@ export const Login = () => {
               <input
                 type="text"
                 className="form-control"
-                placeholder={role === 'student' ? '22ABC123' : 'FAC001'}
+                placeholder={role === 'student' ? 'Enter registration number' : 'Enter faculty ID'}
                 value={regNo}
                 onChange={(e) => setRegNo(e.target.value)}
                 required
@@ -218,7 +226,7 @@ export const Login = () => {
             <input
               type="password"
               className="form-control"
-              placeholder="••••••••"
+              placeholder="Enter your password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required

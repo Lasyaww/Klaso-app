@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import api from '../services/api';
+import { StudentAvatar } from '../components/StudentAvatar';
 import { ArrowLeft, BookOpen, Clock, MapPin, Video, Award, Calendar, FileText, CheckCircle2, AlertCircle, AlertTriangle, Bot, Download, ExternalLink, CalendarDays } from 'lucide-react';
 
 export const SubjectDetailsPage = () => {
@@ -69,8 +70,8 @@ export const SubjectDetailsPage = () => {
             {subject.subject_name}
           </h1>
           <div style={{ display: 'flex', alignItems: 'center', gap: '20px', color: '#475569', fontSize: '0.95rem' }}>
-            <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <img src={subject.faculty_profile_pic} alt={subject.faculty_name} style={{ width: '24px', height: '24px', borderRadius: '50%', objectFit: 'cover' }} />
+            <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <StudentAvatar name={subject.faculty_name} profilePic={subject.faculty_profile_pic} studentId={subject.subject_id} size={26} />
               <strong>{subject.faculty_name}</strong>
             </span>
             <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}><Award size={16}/> {subject.credits} Credits</span>

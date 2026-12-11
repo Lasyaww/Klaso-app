@@ -355,4 +355,28 @@ body {
   .mobile-only {
     display: none !important;
   }
+  .notes-subject-select {
+    width: 320px !important;
+  }
+}
+
+.notes-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 14px;
+}
+
+.notes-subject-select {
+  width: 100%;
+}
+
+.notes-subject-select:focus,
+.notes-subject-select:focus-visible,
+.notes-search-input:focus,
+.notes-search-input:focus-visible {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.22);
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }

@@ -132,8 +132,8 @@ def get_semester_subjects(
             "subject_id": subj.id,
             "subject_code": subj.code,
             "subject_name": subj.name,
-            "faculty_name": faculty.full_name if faculty else "Dr. Kumar",
-            "faculty_designation": faculty.designation if faculty else "Professor",
+            "faculty_name": faculty.full_name if faculty else "Unassigned",
+            "faculty_designation": faculty.designation if faculty else "Faculty",
             "semester_number": subj.semester_number,
             "credits": subj.credits,
             "attendance_percentage": pct,
@@ -141,9 +141,9 @@ def get_semester_subjects(
             "attended": att,
             "missed": missed,
             "attendance_status": att_status,
-            "next_class": f"{session.start_time} - {session.end_time}" if session else "10:00 AM",
-            "classroom": f"{building.block if building else 'Block B'} — {classroom.room_number if classroom else 'Room 204'}",
-            "building_name": building.name if building else "Academic Block B",
+            "next_class": f"{session.start_time} - {session.end_time}" if session else "Not scheduled",
+            "classroom": f"{building.block} — {classroom.room_number}" if (building and classroom) else "TBA",
+            "building_name": building.name if building else "TBA",
             "notes_count": notes_count,
             "lectures_count": lectures_count
         }
@@ -205,12 +205,12 @@ def get_subject_detail(
         "subject_id": subj.id,
         "subject_code": subj.code,
         "subject_name": subj.name,
-        "faculty_name": faculty.full_name if faculty else "Dr. Kumar",
-        "faculty_email": faculty.email if faculty else "dr.kumar@klaso.edu",
-        "faculty_profile_pic": faculty.profile_pic if faculty else "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150",
+        "faculty_name": faculty.full_name if faculty else "Unassigned",
+        "faculty_email": faculty.email if faculty else None,
+        "faculty_profile_pic": faculty.profile_pic if faculty else None,
         "semester_number": subj.semester_number,
         "credits": subj.credits,
-        "description": subj.description or f"Core departmental course covering fundamental principles of {subj.name}.",
+        "description": subj.description or f"Course syllabus and overview for {subj.name}.",
         "attendance": {
             "percentage": pct,
             "attended": att,
@@ -219,9 +219,9 @@ def get_subject_detail(
             "required_percentage": 75.0,
             "status": att_status
         },
-        "next_class": f"{session.start_time} - {session.end_time}" if session else "10:00 AM",
-        "location": f"{building.block if building else 'Block B'} — {classroom.room_number if classroom else 'Room 204'}",
-        "building_name": building.name if building else "Academic Block B"
+        "next_class": f"{session.start_time} - {session.end_time}" if session else "Not scheduled",
+        "location": f"{building.block} — {classroom.room_number}" if (building and classroom) else "TBA",
+        "building_name": building.name if building else "TBA"
     }
 
 
@@ -266,7 +266,14 @@ def get_subject_notes(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(["student"]))
 ):
-    notes = db.query(Note).filter(Note.subject_id == subject_id).order_by(Note.unit_number.asc()).all()
+    enrollments = db.query(StudentEnrollment).filter(StudentEnrollment.student_id == current_user.id).all()
+    sess_ids = [e.class_session_id for e in enrollments]
+    sessions = db.query(ClassSession).filter(ClassSession.id.in_(sess_ids)).all() if sess_ids else []
+    enrolled_subj_ids = {s.subject_id for s in sessions}
+    if subject_id not in enrolled_subj_ids:
+        raise HTTPException(status_code=403, detail="Access denied: You are not enrolled in this subject.")
+
+    notes = db.query(Note).filter(Note.subject_id == subject_id).order_by(Note.created_at.desc()).all()
     return [{
         "id": n.id,
         "unit_number": n.unit_number,
@@ -274,7 +281,8 @@ def get_subject_notes(
         "title": n.title,
         "description": n.description,
         "content_text": n.content_text,
-        "file_url": n.file_url or "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf",
+        "file_url": n.file_url,
+        "link_url": n.link_url,
         "created_at": n.created_at
     } for n in notes]
 
@@ -325,11 +333,11 @@ def get_subject_missed_classes(
             "subject_id": subj.id if subj else subject_id,
             "subject_code": subj.code if subj else "CS301",
             "subject_name": subj.name if subj else "Subject",
-            "faculty_name": fac.full_name if fac else "Dr. Kumar",
+            "faculty_name": fac.full_name if fac else "Unassigned",
             "date": r.date,
-            "time": f"{sess.start_time} - {sess.end_time}" if sess else "10:00 AM",
-            "building_name": building.name if building else "Block B",
-            "room_number": classroom.room_number if classroom else "Room 204",
+            "time": f"{sess.start_time} - {sess.end_time}" if sess else "Not scheduled",
+            "building_name": building.name if building else "Main Block",
+            "room_number": classroom.room_number if classroom else "TBA",
             "status": "Absent"
         })
 

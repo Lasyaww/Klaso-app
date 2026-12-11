@@ -6,7 +6,7 @@ import { MissedClassCard } from '../components/MissedClassCard';
 import { SmartAttendanceCalculator } from '../components/SmartAttendanceCalculator';
 import {
   Calendar, Clock, MapPin, Bot, BookOpen, Award, UserCheck,
-  Sparkles, CheckCircle2, ArrowRight, AlertCircle, Library, Calculator
+  Sparkles, CheckCircle2, ArrowRight, AlertCircle, Library, Calculator, BarChart3
 } from 'lucide-react';
 import api from '../services/api';
 
@@ -16,6 +16,7 @@ export const StudentDashboard = () => {
 
   const [attendanceData, setAttendanceData] = useState(null);
   const [todayClasses, setTodayClasses] = useState([]);
+  const [rotationSchedule, setRotationSchedule] = useState(null);
   const [loading, setLoading] = useState(true);
 
   const today = new Date();
@@ -37,11 +38,13 @@ export const StudentDashboard = () => {
   useEffect(() => {
     Promise.all([
       api.get('/students/attendance'),
-      api.get('/students/today-classes')
+      api.get('/students/today-classes'),
+      api.get('/students/rotation-schedule').catch(() => null)
     ])
-      .then(([attendanceRes, todayRes]) => {
+      .then(([attendanceRes, todayRes, rotRes]) => {
         setAttendanceData(attendanceRes);
         setTodayClasses(todayRes || []);
+        setRotationSchedule(rotRes);
       })
       .catch((err) => console.error(err))
       .finally(() => setLoading(false));
@@ -255,6 +258,40 @@ export const StudentDashboard = () => {
 
           <div
             className="card card-hover"
+            onClick={() => navigate('/results')}
+            style={{
+              padding: '16px',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '12px',
+              backgroundColor: '#ffffff',
+              border: '1px solid var(--border-light)'
+            }}
+          >
+            <div
+              style={{
+                width: '40px',
+                height: '40px',
+                borderRadius: '10px',
+                backgroundColor: 'var(--pastel-peach-bg)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: 'var(--pastel-peach-text)',
+                flexShrink: 0
+              }}
+            >
+              <BarChart3 size={20} />
+            </div>
+            <div>
+              <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-main)' }}>Results</div>
+              <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Assessment marks</div>
+            </div>
+          </div>
+
+          <div
+            className="card card-hover"
             onClick={() => navigate('/semesters')}
             style={{
               padding: '16px',
@@ -365,15 +402,29 @@ export const StudentDashboard = () => {
       {/* Integrated Smart Attendance Calculator Widget */}
       <SmartAttendanceCalculator attendanceData={attendanceData} />
 
-      {/* Today's Classes & Locations */}
+      {/* Today's Classes & Locations (A/B & C/D Slot Rotation) */}
       <div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '10px' }}>
           <div>
             <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
               Today's Scheduled Classes 📍
+              {rotationSchedule?.today && (
+                <span
+                  className="badge"
+                  style={{
+                    backgroundColor: rotationSchedule.today.is_instructional ? 'var(--pastel-lavender-bg)' : 'var(--pastel-butter-bg)',
+                    color: rotationSchedule.today.is_instructional ? 'var(--pastel-lavender-text)' : 'var(--pastel-butter-text)',
+                    fontSize: '0.74rem'
+                  }}
+                >
+                  {rotationSchedule.today.label}
+                </span>
+              )}
             </h3>
             <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-              Classes scheduled for {dayName}. Check room numbers and building blocks.
+              {rotationSchedule?.next_day
+                ? `Next instructional day (${rotationSchedule.next_day.day_name}, ${rotationSchedule.next_day.date}): ${rotationSchedule.next_day.label}`
+                : `Classes scheduled for ${dayName}. Check room numbers and building blocks.`}
             </p>
           </div>
           <button
@@ -426,6 +477,7 @@ export const StudentDashboard = () => {
                         fontWeight: 700
                       }}
                     >
+                      {c.slot && <span style={{ marginRight: '6px' }}>Slot {c.slot} •</span>}
                       {c.subject_code}
                     </span>
                     <h4 style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-main)', marginTop: '6px' }}>

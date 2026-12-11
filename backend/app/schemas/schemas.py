@@ -293,3 +293,58 @@ class MissedClassRecoveryDetailResponse(BaseModel):
     has_materials: bool
     error: Optional[str] = None
 
+
+# Assessments & Marks Schemas
+class AssessmentCreateRequest(BaseModel):
+    name: str = Field(..., min_length=1, max_length=150)
+    subject_id: int
+    assessment_type: str = Field(default="Internal")  # Internal, Quiz, Assignment, Exam
+    max_marks: float = Field(..., gt=0)
+    assessment_date: str
+    description: Optional[str] = None
+
+
+class StudentMarkEntry(BaseModel):
+    student_id: int
+    marks_obtained: float = Field(..., ge=0)
+    remarks: Optional[str] = None
+
+
+class AssessmentMarksSaveRequest(BaseModel):
+    marks: List[StudentMarkEntry]
+
+
+# Admin Subject / Slot / Rotation Config Schemas
+class AdminSubjectCreate(BaseModel):
+    code: str
+    name: str
+    department: str = "Computer Science"
+    semester_number: int = 5
+    credits: int = 4
+    description: Optional[str] = None
+
+
+class AdminSlotSessionCreate(BaseModel):
+    slot: str  # 'A', 'B', 'C', 'D'
+    subject_id: int
+    faculty_id: int
+    classroom_id: Optional[int] = None
+    room_number: Optional[str] = "Room 101"
+    building_name: Optional[str] = "Main Block"
+    day_of_week: Optional[str] = "Monday"
+    start_time: str
+    end_time: str
+    semester: str = "5th Semester"
+    section: str = "Section A"
+
+
+class RotationConfigUpdate(BaseModel):
+    rotation_start_date: str
+    starting_group: str = "AB"  # 'AB' or 'CD'
+
+
+class HolidayCreate(BaseModel):
+    date: str
+    description: str = "Campus Holiday"
+
+

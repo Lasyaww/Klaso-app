@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, Calendar, UserCheck, Bot, User, Clock, BookOpen } from 'lucide-react';
+import { LayoutDashboard, Calendar, UserCheck, Bot, User, Clock, BookOpen, BarChart3, ClipboardCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 export const BottomNav = () => {
@@ -12,13 +12,14 @@ export const BottomNav = () => {
     { name: 'Home', path: '/dashboard', icon: LayoutDashboard },
     { name: 'Schedule', path: '/timetable', icon: Clock },
     { name: 'Attendance', path: '/attendance', icon: UserCheck },
+    { name: 'Results', path: '/results', icon: BarChart3 },
     { name: 'AI Recovery', path: '/ai-study-buddy', icon: Bot, highlight: true },
-    { name: 'Profile', path: '/profile', icon: User },
   ];
 
   const facultyTabs = [
     { name: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
     { name: 'Attendance', path: '/faculty/attendance', icon: UserCheck },
+    { name: 'Assessments', path: '/faculty/assessments', icon: ClipboardCheck },
     { name: 'Materials', path: '/notes', icon: BookOpen },
     { name: 'Profile', path: '/profile', icon: User },
   ];

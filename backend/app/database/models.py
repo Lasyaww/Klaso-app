@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey, Text
+from sqlalchemy import Column, Integer, Float, String, Boolean, DateTime, ForeignKey, Text, UniqueConstraint
 from sqlalchemy.orm import relationship
 from datetime import datetime
 from app.database.connection import Base
@@ -19,6 +19,7 @@ class User(Base):
     designation = Column(String, nullable=True)
     profile_pic = Column(String, nullable=True)
     profile_picture_update_used = Column(Boolean, default=False)
+    must_change_password = Column(Boolean, default=False)
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
@@ -101,6 +102,7 @@ class ClassSession(Base):
     faculty_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     classroom_id = Column(Integer, ForeignKey("classrooms.id"), nullable=False)
     day_of_week = Column(String, nullable=False)
+    slot = Column(String, nullable=True, index=True)  # 'A', 'B', 'C', or 'D'
     start_time = Column(String, nullable=False)
     end_time = Column(String, nullable=False)
     semester = Column(String, nullable=False)
@@ -143,6 +145,7 @@ class Note(Base):
     title = Column(String, nullable=False)
     description = Column(Text, nullable=True)
     file_url = Column(String, nullable=True)
+    link_url = Column(String, nullable=True)
     content_text = Column(Text, nullable=True)
     unit_number = Column(Integer, default=1) # Unit 1, Unit 2, etc.
     subject_id = Column(Integer, ForeignKey("subjects.id"), nullable=False)
@@ -305,4 +308,90 @@ class LectureAIContent(Base):
     note = relationship("Note")
     subject = relationship("Subject")
     class_session = relationship("ClassSession")
+
+
+class Assessment(Base):
+    """Faculty-created academic assessment (Internal, Quiz, Assignment, Exam) for a subject."""
+    __tablename__ = "assessments"
+
+    id = Column(Integer, primary_key=True, index=True)
+    subject_id = Column(Integer, ForeignKey("subjects.id"), nullable=False, index=True)
+    faculty_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    name = Column(String, nullable=False)
+    assessment_type = Column(String, nullable=False, default="Internal")
+    max_marks = Column(Float, nullable=False)
+    assessment_date = Column(String, nullable=False)
+    description = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    subject = relationship("Subject")
+    faculty = relationship("User")
+    marks = relationship("AssessmentMark", back_populates="assessment", cascade="all, delete-orphan")
+
+
+class AssessmentMark(Base):
+    """Student marks obtained for a specific assessment."""
+    __tablename__ = "assessment_marks"
+    __table_args__ = (UniqueConstraint("assessment_id", "student_id", name="uq_assessment_student"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    assessment_id = Column(Integer, ForeignKey("assessments.id", ondelete="CASCADE"), nullable=False, index=True)
+    student_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    marks_obtained = Column(Float, nullable=False)
+    remarks = Column(String, nullable=True)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    assessment = relationship("Assessment", back_populates="marks")
+    student = relationship("User")
+
+
+class RotationConfig(Base):
+    """Stores the starting reference date and initial slot group (AB or CD) for alternating rotation."""
+    __tablename__ = "rotation_config"
+
+    id = Column(Integer, primary_key=True, index=True)
+    rotation_start_date = Column(String, nullable=False)  # YYYY-MM-DD
+    starting_group = Column(String, nullable=False, default="AB")  # 'AB' or 'CD'
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class Holiday(Base):
+    """Admin-configured non-instructional holidays skipped without advancing the A/B <-> C/D rotation."""
+    __tablename__ = "holidays"
+
+    id = Column(Integer, primary_key=True, index=True)
+    date = Column(String, unique=True, nullable=False, index=True)  # YYYY-MM-DD
+    description = Column(String, nullable=False, default="Campus Holiday")
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class UserInviteLog(Base):
+    """Tracks bulk/single account invite email delivery status without storing plain passwords."""
+    __tablename__ = "user_invite_logs"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    email = Column(String, nullable=False, index=True)
+    full_name = Column(String, nullable=False)
+    role = Column(String, nullable=False)
+    status = Column(String, nullable=False, default="queued")  # 'queued', 'emailed', 'failed'
+    error_message = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    user = relationship("User")
+
+
+class PasswordResetToken(Base):
+    """Stores hashed single-use password reset tokens expiring in 30 minutes."""
+    __tablename__ = "password_reset_tokens"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    token_hash = Column(String, unique=True, nullable=False, index=True)
+    expires_at = Column(DateTime, nullable=False)
+    used = Column(Boolean, default=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    user = relationship("User")
 

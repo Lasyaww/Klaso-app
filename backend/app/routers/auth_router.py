@@ -1,13 +1,18 @@
-from fastapi import APIRouter, Depends, HTTPException, status, File, UploadFile
-from sqlalchemy.orm import Session
 from datetime import datetime, timedelta
 from typing import List
+import hashlib
 import os
+import secrets
 import shutil
 import uuid
 
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status, File, UploadFile
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
 from app.database.connection import get_db
-from app.database.models import User, AuthorizedDomain, ApprovedRoster, Notification
+from app.database.models import User, AuthorizedDomain, ApprovedRoster, Notification, PasswordResetToken
+from app.services.email_service import build_reset_email_html, send_email_message
 from app.schemas.schemas import (
     LoginRequest, Token, StudentSignupRequest, FacultySignupRequest,
     ForgotPasswordRequest, UserProfile, ChangePasswordRequest
@@ -19,7 +24,7 @@ from app.services.attendance_utils import compute_student_overall_attendance
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
 
-DEFAULT_PROFILE_PIC = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150"
+DEFAULT_PROFILE_PIC = None
 
 
 def build_user_payload(db: Session, user: User) -> dict:
@@ -37,6 +42,7 @@ def build_user_payload(db: Session, user: User) -> dict:
         "designation": user.designation,
         "profile_pic": user.profile_pic,
         "profile_picture_update_used": user.profile_picture_update_used,
+        "must_change_password": bool(getattr(user, "must_change_password", False)),
     }
     if user.role == "student":
         metrics = compute_student_overall_attendance(db, user.id)
@@ -70,13 +76,13 @@ def login(req: LoginRequest, db: Session = Depends(get_db)):
     if not user:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="The email, registration number, or password is incorrect."
+            detail=f"No account found with email '{email}'."
         )
 
     if user.role != req.role:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Account found, but role selection is invalid. Please select '{user.role.title()}' role."
+            detail=f"Account found, but this email is registered as '{user.role.title()}'. Please select the '{user.role.title()}' tab."
         )
 
     submitted_reg_no = req.reg_no or req.registration_number
@@ -90,7 +96,7 @@ def login(req: LoginRequest, db: Session = Depends(get_db)):
     if not verify_password(req.password, user.password_hash):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="The email, registration number, or password is incorrect."
+            detail="Incorrect password for this account."
         )
 
     if not user.is_active:
@@ -146,7 +152,7 @@ def student_signup(req: StudentSignupRequest, db: Session = Depends(get_db)):
         department=req.department or roster_entry.department,
         year=req.year or roster_entry.year or "3rd Year",
         section=req.section or roster_entry.section or "Section A",
-        profile_pic=req.profile_pic or "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150",
+        profile_pic=req.profile_pic or None,
         is_active=True
     )
     db.add(student)
@@ -234,7 +240,7 @@ def faculty_signup(req: FacultySignupRequest, db: Session = Depends(get_db)):
         phone=req.phone,
         department=req.department or roster_entry.department,
         designation=req.designation or roster_entry.designation or "Assistant Professor",
-        profile_pic="https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150",
+        profile_pic=None,
         is_active=True
     )
     db.add(faculty)
@@ -280,9 +286,95 @@ def change_password(
         )
 
     current_user.password_hash = get_password_hash(req.new_password)
+    current_user.must_change_password = False
     db.commit()
 
     return {"message": "Password updated successfully!"}
+
+
+class SetInitialPasswordRequest(BaseModel):
+    new_password: str = Field(..., min_length=8)
+
+
+class ForgotPasswordEmailRequest(BaseModel):
+    email: str
+
+
+class ResetPasswordTokenRequest(BaseModel):
+    token: str
+    new_password: str = Field(..., min_length=8)
+
+
+@router.post("/set-initial-password")
+def set_initial_password(
+    req: SetInitialPasswordRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    current_user.password_hash = get_password_hash(req.new_password)
+    current_user.must_change_password = False
+    db.commit()
+    db.refresh(current_user)
+    return {"message": "New password saved successfully.", "user": build_user_payload(db, current_user)}
+
+
+@router.post("/forgot-password-email")
+def request_password_reset_email(
+    req: ForgotPasswordEmailRequest,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+):
+    email = req.email.lower().strip()
+    user = db.query(User).filter(User.email == email, User.is_active == True).first()
+    if user:
+        raw_token = secrets.token_urlsafe(32)
+        token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+        expires_at = datetime.utcnow() + timedelta(minutes=30)
+        db.add(
+            PasswordResetToken(
+                user_id=user.id,
+                token_hash=token_hash,
+                expires_at=expires_at,
+                used=False,
+            )
+        )
+        db.commit()
+
+        frontend_url = os.getenv("FRONTEND_URL", "http://localhost:5173").rstrip("/")
+        reset_link = f"{frontend_url}/forgot-password?token={raw_token}"
+        html_body = build_reset_email_html(user.full_name, reset_link)
+        background_tasks.add_task(
+            send_email_message,
+            user.email,
+            "Reset Your Klaso Password (Expires in 30 Minutes)",
+            html_body,
+        )
+
+    return {"message": "If an account exists for this email, a password reset link (valid for 30 minutes) has been sent."}
+
+
+@router.post("/reset-password-token")
+def reset_password_with_token(
+    req: ResetPasswordTokenRequest,
+    db: Session = Depends(get_db),
+):
+    token_hash = hashlib.sha256(req.token.strip().encode("utf-8")).hexdigest()
+    rec = db.query(PasswordResetToken).filter(PasswordResetToken.token_hash == token_hash).first()
+    if not rec or rec.used or rec.expires_at < datetime.utcnow():
+        raise HTTPException(
+            status_code=400,
+            detail="Reset link is invalid or has expired (links are valid for 30 minutes)."
+        )
+
+    user = db.query(User).filter(User.id == rec.user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="Associated user account not found.")
+
+    user.password_hash = get_password_hash(req.new_password)
+    user.must_change_password = False
+    rec.used = True
+    db.commit()
+    return {"message": "Password reset successful! You can now log in with your new password."}
 
 
 @router.get("/me")

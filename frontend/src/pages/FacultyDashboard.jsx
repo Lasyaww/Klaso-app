@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import {
   UserCheck, BookOpen, Upload, AlertTriangle, Users, Plus, CheckCircle,
-  Trash2, Edit3, FileText, ExternalLink, Sparkles, HelpCircle, X
+  Trash2, Edit3, FileText, ExternalLink, Sparkles, HelpCircle, X, ClipboardCheck, Clock
 } from 'lucide-react';
 import api from '../services/api';
 import { StudentAvatar } from '../components/StudentAvatar';
@@ -16,13 +16,15 @@ export const FacultyDashboard = () => {
   const [classes, setClasses] = useState([]);
   const [alerts, setAlerts] = useState([]);
   const [materials, setMaterials] = useState([]);
+  const [materialSubjectFilter, setMaterialSubjectFilter] = useState('');
   const [loading, setLoading] = useState(true);
 
   // Note Upload Modal
   const [showNoteModal, setShowNoteModal] = useState(false);
   const [noteTitle, setNoteTitle] = useState('');
   const [noteDesc, setNoteDesc] = useState('');
-  const [selectedClassId, setSelectedClassId] = useState('');
+  const [selectedSubjectId, setSelectedSubjectId] = useState('');
+  const [noteLinkUrl, setNoteLinkUrl] = useState('');
   const [noteFile, setNoteFile] = useState(null);
   const [uploading, setUploading] = useState(false);
 
@@ -75,8 +77,8 @@ export const FacultyDashboard = () => {
         setClasses(cls);
         setAlerts(alrts);
         setMaterials(mats || []);
-        if (cls.length > 0 && !selectedClassId) {
-          setSelectedClassId(cls[0].id);
+        if (cls.length > 0 && !selectedSubjectId) {
+          setSelectedSubjectId(String(cls[0].subject_id));
         }
         if (cls.length > 0 && !quizClassId) {
           setQuizClassId(cls[0].id);
@@ -101,26 +103,32 @@ export const FacultyDashboard = () => {
 
   const handleUploadNote = (e) => {
     e.preventDefault();
-    const selectedClass = classes.find(c => c.id === selectedClassId);
-    if (!selectedClass) return;
+    const selectedClass = classes.find(c => String(c.subject_id) === String(selectedSubjectId));
+    if (!selectedSubjectId) return;
 
     setUploading(true);
     const formData = new FormData();
     formData.append('title', noteTitle);
     formData.append('description', noteDesc);
-    formData.append('subject_id', selectedClass.subject_id);
-    formData.append('class_session_id', selectedClassId);
+    formData.append('subject_id', selectedSubjectId);
+    if (selectedClass?.id) {
+      formData.append('class_session_id', selectedClass.id);
+    }
     formData.append('content_text', noteDesc);
+    if (noteLinkUrl.trim()) {
+      formData.append('link_url', noteLinkUrl.trim());
+    }
     if (noteFile) {
       formData.append('file', noteFile);
     }
 
     api.post('/faculty/notes', formData)
       .then(() => {
-        alert("Lecture notes successfully uploaded! Students can now access and recover missed lectures.");
+        alert("Course material uploaded successfully!");
         setShowNoteModal(false);
         setNoteTitle('');
         setNoteDesc('');
+        setNoteLinkUrl('');
         setNoteFile(null);
         loadData();
       })
@@ -203,6 +211,14 @@ export const FacultyDashboard = () => {
           <button
             type="button"
             className="btn btn-secondary"
+            onClick={() => navigate('/faculty/assessments')}
+            style={{ padding: '10px 16px', fontSize: '0.86rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '6px', backgroundColor: '#ffffff' }}
+          >
+            <ClipboardCheck size={16} /> Assessments & Marks
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary"
             onClick={() => {
               if (classes.length > 0 && !quizClassId) {
                 setQuizClassId(classes[0].id);
@@ -227,6 +243,7 @@ export const FacultyDashboard = () => {
             type="button"
             className="btn btn-primary"
             onClick={() => setShowNoteModal(true)}
+            disabled={classes.length === 0}
             style={{ padding: '10px 18px', fontSize: '0.88rem' }}
           >
             <Upload size={16} /> Upload Lecture Material
@@ -234,16 +251,46 @@ export const FacultyDashboard = () => {
         </div>
       </div>
 
+      {/* Today's Slot Rotation Status */}
+      {classes.length > 0 && (
+        <div className="card" style={{ backgroundColor: '#ffffff', padding: '14px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+            <Clock size={18} color="var(--primary)" />
+            <span style={{ fontWeight: 700, fontSize: '0.92rem' }}>
+              Today&apos;s Active Slots:{' '}
+              {classes[0].today_is_instructional
+                ? `Slots ${(classes[0].today_active_slots || []).join(' & ')}`
+                : (classes[0].today_reason || 'Holiday / Weekend')}
+            </span>
+          </div>
+          <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+            Next Instructional Day ({classes[0].next_day_name}, {classes[0].next_day_date}):{' '}
+            <strong>Slots {(classes[0].next_day_slots || []).join(' & ')}</strong>
+          </div>
+        </div>
+      )}
+
       {/* Today's Teaching Sessions */}
       <div>
         <h3 style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: '12px' }}>Your Classes & Attendance Marking</h3>
+        {classes.length === 0 ? (
+          <div className="card" style={{ textAlign: 'center', padding: '36px 20px', color: '#64748b' }}>
+            No classes assigned yet. Ask campus administration to assign you to a subject slot.
+          </div>
+        ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '16px' }}>
           {classes.map(c => (
-            <div key={c.id} className="card">
+            <div key={c.id} className="card" style={{ borderLeft: c.is_active_today ? '4px solid var(--primary)' : '1px solid var(--border-light)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                 <div>
-                  <span className="badge" style={{ background: '#fef3c7', color: '#92400e' }}>{c.subject_code}</span>
-                  <h4 style={{ fontSize: '1.1rem', fontWeight: 700, marginTop: '4px' }}>{c.subject_name}</h4>
+                  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                    {c.slot && <span className="badge" style={{ background: 'var(--pastel-lavender-bg)', color: 'var(--pastel-lavender-text)' }}>Slot {c.slot}</span>}
+                    <span className="badge" style={{ background: '#fef3c7', color: '#92400e' }}>{c.subject_code}</span>
+                    <span className={`badge ${c.is_active_today ? 'badge-good' : 'badge-neutral'}`}>
+                      {c.is_active_today ? 'Active Today' : 'Off-Slot Today'}
+                    </span>
+                  </div>
+                  <h4 style={{ fontSize: '1.1rem', fontWeight: 700, marginTop: '6px' }}>{c.subject_name}</h4>
                   <p style={{ fontSize: '0.85rem', color: '#64748b' }}>{c.semester} — {c.section}</p>
                 </div>
                 <span className="badge" style={{ background: '#f1f5f9', color: '#334155' }}>
@@ -260,11 +307,12 @@ export const FacultyDashboard = () => {
                 onClick={() => navigate(`/faculty/attendance/${c.id}`)}
                 style={{ width: '100%', fontSize: '0.88rem' }}
               >
-                <UserCheck size={16} /> Mark / Edit Attendance
+                <UserCheck size={16} /> {c.is_active_today ? 'Mark / Edit Attendance' : 'Open Attendance View'}
               </button>
             </div>
           ))}
         </div>
+        )}
       </div>
 
       {/* Low Attendance Student Alerts */}
@@ -338,21 +386,36 @@ export const FacultyDashboard = () => {
 
       {/* Uploaded Lecture Materials & Recovery Documents */}
       <div className="card" style={{ background: 'white' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '10px' }}>
           <div>
             <h3 style={{ fontSize: '1.1rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <BookOpen size={18} color="#d97706" /> Uploaded Lecture Notes ({materials.length})
+              <BookOpen size={18} color="#d97706" /> Course Materials by Subject ({materials.filter(m => !materialSubjectFilter || String(m.subject_id) === String(materialSubjectFilter)).length})
             </h3>
             <p style={{ fontSize: '0.85rem', color: '#64748b', marginTop: '2px' }}>
-              Materials used by absent students for AI-powered Missed Class Recovery.
+              Materials organized by subject for student study and Missed Class Recovery.
             </p>
           </div>
-          <button className="btn btn-secondary" onClick={() => setShowNoteModal(true)} style={{ fontSize: '0.85rem', padding: '6px 14px' }}>
-            <Plus size={16} /> Add Material
-          </button>
+          <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+            <select
+              className="form-control"
+              style={{ width: 'auto', minWidth: '180px' }}
+              value={materialSubjectFilter}
+              onChange={(e) => setMaterialSubjectFilter(e.target.value)}
+            >
+              <option value="">All Taught Subjects</option>
+              {Array.from(new Map(classes.map(c => [c.subject_id, c])).values()).map((c) => (
+                <option key={c.subject_id} value={c.subject_id}>
+                  {c.subject_code} — {c.subject_name}
+                </option>
+              ))}
+            </select>
+            <button className="btn btn-secondary" onClick={() => setShowNoteModal(true)} disabled={classes.length === 0} style={{ fontSize: '0.85rem', padding: '6px 14px' }}>
+              <Plus size={16} /> Add Material
+            </button>
+          </div>
         </div>
 
-        {materials.length > 0 ? (
+        {materials.filter(m => !materialSubjectFilter || String(m.subject_id) === String(materialSubjectFilter)).length > 0 ? (
           <div className="table-responsive">
             <table className="klaso-table">
               <thead>
@@ -365,7 +428,9 @@ export const FacultyDashboard = () => {
                 </tr>
               </thead>
               <tbody>
-                {materials.map((m) => (
+                {materials
+                  .filter(m => !materialSubjectFilter || String(m.subject_id) === String(materialSubjectFilter))
+                  .map((m) => (
                   <tr key={m.id}>
                     <td style={{ fontWeight: 600 }}>{m.title}</td>
                     <td>
@@ -432,22 +497,26 @@ export const FacultyDashboard = () => {
             </p>
             <form onSubmit={handleUploadNote}>
               <div className="form-group">
-                <label>Select Class & Semester</label>
-                <select className="form-control" value={selectedClassId} onChange={(e) => setSelectedClassId(Number(e.target.value))}>
-                  {classes.map(c => (
-                    <option key={c.id} value={c.id}>
-                      {c.subject_code} - {c.subject_name} ({c.semester} — {c.section})
+                <label>Select Subject (Required)</label>
+                <select className="form-control" value={selectedSubjectId} onChange={(e) => setSelectedSubjectId(e.target.value)} required>
+                  {Array.from(new Map(classes.map(c => [c.subject_id, c])).values()).map(c => (
+                    <option key={c.subject_id} value={c.subject_id}>
+                      {c.subject_code} - {c.subject_name} ({c.semester})
                     </option>
                   ))}
                 </select>
               </div>
               <div className="form-group">
-                <label>Lecture Topic</label>
-                <input type="text" className="form-control" placeholder="e.g. B-Trees & AVL Tree Rotations" value={noteTitle} onChange={(e) => setNoteTitle(e.target.value)} required />
+                <label>Lecture Topic / Material Title</label>
+                <input type="text" className="form-control" placeholder="e.g. Unit 1 Lecture Notes" value={noteTitle} onChange={(e) => setNoteTitle(e.target.value)} required />
               </div>
               <div className="form-group">
                 <label>Short Description</label>
                 <textarea className="form-control" rows={3} placeholder="Key concepts, syllabus coverage or instructions..." value={noteDesc} onChange={(e) => setNoteDesc(e.target.value)} required />
+              </div>
+              <div className="form-group">
+                <label>External Reference Link (optional)</label>
+                <input type="url" className="form-control" placeholder="https://..." value={noteLinkUrl} onChange={(e) => setNoteLinkUrl(e.target.value)} />
               </div>
               <div className="form-group" style={{ marginTop: '12px' }}>
                 <label>Upload PDF Document</label>

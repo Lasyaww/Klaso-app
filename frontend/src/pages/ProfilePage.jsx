@@ -24,7 +24,7 @@ export const ProfilePage = () => {
       .catch(() => {});
   }, []);
 
-  const DEFAULT_PROFILE_PIC = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150";
+  const DEFAULT_PROFILE_PIC = null;
   
   // Modal State
   const [showModal, setShowModal] = useState(false);

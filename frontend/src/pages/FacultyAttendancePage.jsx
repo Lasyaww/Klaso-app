@@ -268,6 +268,7 @@ export const FacultyAttendancePage = () => {
                 fontWeight: 700
               }}
             >
+              {classData?.slot && <span style={{ marginRight: '6px' }}>Slot {classData.slot} •</span>}
               {classData?.subject_code || 'CLASS'}
             </span>
             <h1
@@ -288,7 +289,7 @@ export const FacultyAttendancePage = () => {
           type="button"
           className="btn btn-primary"
           onClick={() => setShowConfirmModal(true)}
-          disabled={saving || students.length === 0}
+          disabled={saving || students.length === 0 || classData?.is_slot_active === false}
           style={{
             padding: '11px 20px',
             fontSize: '0.9rem',
@@ -303,6 +304,27 @@ export const FacultyAttendancePage = () => {
           <Save size={16} /> Finalize Attendance
         </button>
       </div>
+
+      {classData?.is_slot_active === false && (
+        <div
+          className="card"
+          style={{
+            backgroundColor: '#fef2f2',
+            borderColor: '#fecaca',
+            color: '#991b1b',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '10px',
+            padding: '14px 18px'
+          }}
+        >
+          <AlertTriangle size={18} />
+          <div>
+            <strong>Attendance Locked for {attendanceDate}:</strong>{' '}
+            {classData?.slot_restriction_reason || 'This slot is not active on the selected date.'}
+          </div>
+        </div>
+      )}
 
       {/* 2. Academic Session Metadata Card */}
       <div

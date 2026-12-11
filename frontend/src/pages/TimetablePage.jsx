@@ -4,6 +4,7 @@ import api from '../services/api';
 
 export const TimetablePage = () => {
   const [timetable, setTimetable] = useState({});
+  const [rotationSchedule, setRotationSchedule] = useState(null);
   const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
   // Detect today's day of week
@@ -14,8 +15,14 @@ export const TimetablePage = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    api.get('/students/timetable')
-      .then((res) => setTimetable(res || {}))
+    Promise.all([
+      api.get('/students/timetable'),
+      api.get('/students/rotation-schedule').catch(() => null)
+    ])
+      .then(([ttRes, rotRes]) => {
+        setTimetable(ttRes || {});
+        setRotationSchedule(rotRes);
+      })
       .catch((err) => console.error(err))
       .finally(() => setLoading(false));
   }, []);
@@ -87,9 +94,60 @@ export const TimetablePage = () => {
             gap: '6px'
           }}
         >
-          <Sparkles size={14} /> Today is <strong>{todayDayName}</strong>
+          <Sparkles size={14} /> Today: <strong>{todayDayName}</strong>
+          {rotationSchedule?.today && <span>({rotationSchedule.today.label})</span>}
         </div>
       </div>
+
+      {/* A/B & C/D Slot Rotation Overview */}
+      {rotationSchedule && (
+        <div className="card" style={{ backgroundColor: '#ffffff', padding: '18px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', marginBottom: '12px' }}>
+            <div>
+              <h3 style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-main)' }}>
+                A/B & C/D Alternating Slot Rotation
+              </h3>
+              <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                Next Instructional Day ({rotationSchedule.next_day?.day_name}, {rotationSchedule.next_day?.date}):{' '}
+                <strong>{rotationSchedule.next_day?.label}</strong>
+              </p>
+            </div>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '12px' }}>
+            {(rotationSchedule.slot_assignments || []).map((sa) => {
+              const isTodaySlot = (rotationSchedule.today?.active_slots || []).includes(sa.slot);
+              return (
+                <div
+                  key={sa.slot}
+                  style={{
+                    padding: '12px',
+                    borderRadius: '12px',
+                    border: isTodaySlot ? '2px solid var(--primary)' : '1px solid var(--border-light)',
+                    backgroundColor: isTodaySlot ? 'var(--primary-light)' : '#f8fafc'
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                    <span style={{ fontWeight: 800, fontSize: '0.86rem' }}>Slot {sa.slot}</span>
+                    {isTodaySlot && <span className="badge badge-good" style={{ fontSize: '0.68rem' }}>Active Today</span>}
+                  </div>
+                  {sa.session ? (
+                    <>
+                      <div style={{ fontWeight: 700, fontSize: '0.86rem', color: 'var(--text-main)' }}>
+                        {sa.session.subject_code} — {sa.session.subject_name}
+                      </div>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                        {sa.session.start_time} - {sa.session.end_time} • {sa.session.faculty_name}
+                      </div>
+                    </>
+                  ) : (
+                    <div style={{ fontSize: '0.78rem', color: 'var(--text-light)' }}>Not assigned yet</div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Weekday Selector Pill Bar */}
       <div

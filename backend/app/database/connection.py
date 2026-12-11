@@ -34,6 +34,27 @@ SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 Base = declarative_base()
 
+def ensure_sqlite_migrations(target_engine=None):
+    """Safely add missing columns on existing SQLite tables and create any new tables."""
+    eng = target_engine or engine
+    if not str(eng.url).startswith("sqlite"):
+        return
+    with eng.begin() as conn:
+        tables = {row[0] for row in conn.exec_driver_sql("SELECT name FROM sqlite_master WHERE type='table'")}
+        if "class_sessions" in tables:
+            cols = {row[1] for row in conn.exec_driver_sql("PRAGMA table_info(class_sessions)")}
+            if "slot" not in cols:
+                conn.exec_driver_sql("ALTER TABLE class_sessions ADD COLUMN slot VARCHAR")
+        if "notes" in tables:
+            cols = {row[1] for row in conn.exec_driver_sql("PRAGMA table_info(notes)")}
+            if "link_url" not in cols:
+                conn.exec_driver_sql("ALTER TABLE notes ADD COLUMN link_url VARCHAR")
+        if "users" in tables:
+            cols = {row[1] for row in conn.exec_driver_sql("PRAGMA table_info(users)")}
+            if "must_change_password" not in cols:
+                conn.exec_driver_sql("ALTER TABLE users ADD COLUMN must_change_password BOOLEAN DEFAULT 0")
+
+
 def get_db():
     db = SessionLocal()
     try:
