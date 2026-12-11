@@ -1,0 +1,134 @@
+name: Klaso Backend Excel Test Report
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  backend-excel-report:
+    name: Backend Tests & Excel Report
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install --extra-index-url https://download.pytorch.org/whl/cpu -r backend/requirements.txt pytest httpx openpyxl
+
+      - name: Run backend tests and generate JUnit XML
+        working-directory: backend
+        env:
+          PYTHONPATH: .
+        run: |
+          pytest tests/ -v --junitxml=../results.xml || true
+
+      - name: Generate Klaso_Test_Report.xlsx from results.xml
+        if: always()
+        run: |
+          python - << 'EOF'
+          import os
+          import xml.etree.ElementTree as ET
+          from openpyxl import Workbook
+          from openpyxl.styles import Font, PatternFill, Alignment
+
+          wb = Workbook()
+          ws = wb.active
+          ws.title = "Test Results"
+
+          headers = ["#", "Test Case", "Module", "Status", "Time (s)"]
+          ws.append(headers)
+
+          header_fill = PatternFill(start_color="1F4E78", end_color="1F4E78", fill_type="solid")
+          header_font = Font(bold=True, color="FFFFFF")
+          for col_idx in range(1, len(headers) + 1):
+              cell = ws.cell(row=1, column=col_idx)
+              cell.fill = header_fill
+              cell.font = header_font
+              cell.alignment = Alignment(horizontal="center", vertical="center")
+
+          status_fills = {
+              "PASSED": PatternFill(start_color="E2EFDA", end_color="E2EFDA", fill_type="solid"),
+              "FAILED": PatternFill(start_color="FCE4D6", end_color="FCE4D6", fill_type="solid"),
+              "SKIPPED": PatternFill(start_color="FFF2CC", end_color="FFF2CC", fill_type="solid"),
+          }
+
+          passed_count = 0
+          failed_count = 0
+          skipped_count = 0
+          total_time = 0.0
+
+          if os.path.exists("results.xml"):
+              tree = ET.parse("results.xml")
+              root = tree.getroot()
+              testcases = root.findall(".//testcase")
+
+              for idx, tc in enumerate(testcases, start=1):
+                  test_name = tc.attrib.get("name", "unknown")
+                  module_name = tc.attrib.get("classname", "unknown")
+                  exec_time = round(float(tc.attrib.get("time", 0.0) or 0.0), 4)
+                  total_time += exec_time
+
+                  if tc.find("failure") is not None or tc.find("error") is not None:
+                      status = "FAILED"
+                      failed_count += 1
+                  elif tc.find("skipped") is not None:
+                      status = "SKIPPED"
+                      skipped_count += 1
+                  else:
+                      status = "PASSED"
+                      passed_count += 1
+
+                  ws.append([idx, test_name, module_name, status, exec_time])
+                  status_cell = ws.cell(row=idx + 1, column=4)
+                  status_cell.fill = status_fills[status]
+                  status_cell.alignment = Alignment(horizontal="center")
+          else:
+              ws.append([1, "results.xml missing - pytest failed to execute", "pytest", "FAILED", 0.0])
+              failed_count = 1
+
+          ws.column_dimensions["A"].width = 8
+          ws.column_dimensions["B"].width = 48
+          ws.column_dimensions["C"].width = 40
+          ws.column_dimensions["D"].width = 14
+          ws.column_dimensions["E"].width = 14
+          ws.freeze_panes = "A2"
+
+          total_count = passed_count + failed_count + skipped_count
+          pass_rate = round((passed_count / total_count) * 100, 2) if total_count else 0.0
+
+          summary_ws = wb.create_sheet(title="Summary")
+          summary_ws.append(["Metric", "Value"])
+          for col_idx in (1, 2):
+              cell = summary_ws.cell(row=1, column=col_idx)
+              cell.fill = header_fill
+              cell.font = header_font
+          summary_ws.append(["Total Tests", total_count])
+          summary_ws.append(["Passed", passed_count])
+          summary_ws.append(["Failed", failed_count])
+          summary_ws.append(["Skipped", skipped_count])
+          summary_ws.append(["Pass Rate (%)", pass_rate])
+          summary_ws.append(["Total Duration (s)", round(total_time, 3)])
+          summary_ws.column_dimensions["A"].width = 24
+          summary_ws.column_dimensions["B"].width = 18
+
+          wb.save("Klaso_Test_Report.xlsx")
+          print(f"Generated Klaso_Test_Report.xlsx: Total={total_count}, Passed={passed_count}, Failed={failed_count}, Skipped={skipped_count}")
+          EOF
+
+      - name: Upload Excel Test Report artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Klaso-Excel-Report
+          path: Klaso_Test_Report.xlsx
+          if-no-files-found: error
